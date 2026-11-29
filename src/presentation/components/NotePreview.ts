@@ -1,5 +1,9 @@
 import type { NoteDTO } from '@application/dto/index.js';
-import { formatDateFull, formatTime } from '@shared/utilities/index.js';
+import {
+  formatDateCompact,
+  formatDateFull,
+  formatTime,
+} from '@shared/utilities/index.js';
 import { el } from '../dom.js';
 import { NOTE_CONTENT_TYPE_META } from '../app/noteContentTypes.js';
 import {
@@ -36,7 +40,7 @@ export interface NotePreviewAction {
   icon: string;
   onClick: () => void;
   ariaLabel?: string;
-  variant?: 'tonal' | 'fab';
+  variant?: 'tonal' | 'fab' | 'inline-primary';
 }
 
 export interface NotePreviewNavigation {
@@ -45,6 +49,8 @@ export interface NotePreviewNavigation {
   onPrevious: () => void | Promise<void>;
   onNext: () => void | Promise<void>;
   busy?: boolean;
+  currentIndex?: number;
+  total?: number;
 }
 
 export interface NotePreviewOptions {
@@ -54,6 +60,7 @@ export interface NotePreviewOptions {
   closeLabel?: string;
   action?: NotePreviewAction;
   navigation?: NotePreviewNavigation;
+  navigationPlacement?: 'header' | 'footer';
 }
 
 export function renderNotePreview(
@@ -80,12 +87,27 @@ export function renderNotePreview(
   host.style.setProperty('--timeline-chain-accent', accent);
 
   const header = el('div', 'timeline-preview__header');
-  const heading = el('div', 'timeline-preview__heading');
-  const eyebrow = el('span', 'timeline-preview__eyebrow');
-  eyebrow.textContent = 'Prévia da nota';
-  const title = el('h2', 'timeline-preview__title');
+
+  const headerDate = el('time', 'timeline-preview__header-date');
+  headerDate.setAttribute('role', 'heading');
+  headerDate.setAttribute('aria-level', '2');
+  headerDate.dateTime = entry.note.createdAt;
+  headerDate.textContent = `${formatDateFull(
+    entry.note.createdAt
+  )} \u00b7 ${formatTime(entry.note.createdAt)}`;
+
+  const title = el('h2', 'timeline-preview__title sr-only');
   title.textContent = entry.chainTitle;
-  heading.append(eyebrow, title);
+
+  const headerControls = el('div', 'timeline-preview__header-controls');
+  const navigationPlacement = options.navigationPlacement ?? 'footer';
+  const navigationElement = options.navigation
+    ? renderNavigation(options.navigation)
+    : null;
+
+  if (navigationElement && navigationPlacement === 'header') {
+    headerControls.appendChild(navigationElement);
+  }
 
   if (options.onClose) {
     const close = el('button', 'btn-icon timeline-preview__close');
@@ -96,10 +118,10 @@ export function renderNotePreview(
     close.innerHTML =
       '<span class="material-symbols-rounded" aria-hidden="true">close</span>';
     close.addEventListener('click', options.onClose);
-    header.append(heading, close);
-  } else {
-    header.append(heading);
+    headerControls.appendChild(close);
   }
+
+  header.append(headerDate, title, headerControls);
 
   const meta = el('div', 'timeline-preview__meta');
   const chain = el('span', 'timeline-preview__chain');
@@ -110,13 +132,16 @@ export function renderNotePreview(
   chainName.textContent = entry.chainTitle;
   chain.append(dot, chainName);
 
+  const separator = el('span', 'timeline-preview__meta-separator');
+  separator.setAttribute('aria-hidden', 'true');
+  separator.textContent = '\u00b7';
+
   const time = el('time', 'timeline-preview__time');
   time.dateTime = entry.note.createdAt;
-  time.textContent = `${formatDateFull(entry.note.createdAt)} \u00b7 ${formatTime(
-    entry.note.createdAt
-  )}`;
+  time.title = formatDateFull(entry.note.createdAt);
+  time.textContent = formatDateCompact(entry.note.createdAt);
 
-  meta.append(chain, time);
+  meta.append(chain, separator, time);
 
   const sourceFileName = entry.note.sourceFileName?.trim();
   if (sourceFileName) {
@@ -171,9 +196,10 @@ export function renderNotePreview(
 
   const fabAction =
     options.action?.variant === 'fab' ? options.action : null;
-  const navigation = options.navigation
-    ? renderNavigation(options.navigation)
-    : null;
+  const footerNavigation =
+    navigationElement && navigationPlacement === 'footer'
+      ? navigationElement
+      : null;
   const scroll = el('div', 'timeline-preview__scroll');
   scroll.append(header, meta, content);
 
@@ -181,7 +207,7 @@ export function renderNotePreview(
   const actionBar = el('div', 'timeline-preview__action-bar');
   actionBar.setAttribute('role', 'group');
   actionBar.setAttribute('aria-label', 'Ações da prévia');
-  if (navigation) actionBar.appendChild(navigation);
+  if (footerNavigation) actionBar.appendChild(footerNavigation);
   if (fabAction) actionBar.appendChild(renderFabAction(fabAction));
   if (actionBar.childElementCount > 0) footer.appendChild(actionBar);
 
@@ -197,6 +223,7 @@ export function renderNotePreview(
       sameNote && wasCompact
     );
   } else {
+    scroll.scrollTop = sameNote ? previousScroll : 0;
     host.classList.remove('timeline-preview--actions-compact');
   }
 }
@@ -206,7 +233,10 @@ function renderInlineAction(action: NotePreviewAction): HTMLElement {
     'div',
     'timeline-preview__actions timeline-preview__actions--inline'
   );
-  const button = el('button', 'btn btn-tonal');
+  const button = el(
+    'button',
+    action.variant === 'inline-primary' ? 'btn btn-filled' : 'btn btn-tonal'
+  );
   button.type = 'button';
   button.setAttribute('aria-label', action.ariaLabel ?? action.label);
   button.innerHTML = `<span class="material-symbols-rounded" aria-hidden="true">${action.icon}</span> ${action.label}`;
@@ -268,10 +298,25 @@ function renderNavigation(navigation: NotePreviewNavigation): HTMLElement {
     return element;
   };
 
-  nav.append(
-    button('previous', navigation.hasPrevious, navigation.onPrevious),
-    button('next', navigation.hasNext, navigation.onNext)
+  const previousButton = button(
+    'previous',
+    navigation.hasPrevious,
+    navigation.onPrevious
   );
+  const nextButton = button('next', navigation.hasNext, navigation.onNext);
+
+  if (
+    typeof navigation.currentIndex === 'number' &&
+    typeof navigation.total === 'number'
+  ) {
+    const counter = el('span', 'timeline-preview__nav-counter');
+    counter.setAttribute('aria-live', 'polite');
+    counter.setAttribute('aria-atomic', 'true');
+    counter.textContent = `${navigation.currentIndex + 1} / ${navigation.total}`;
+    nav.append(previousButton, counter, nextButton);
+  } else {
+    nav.append(previousButton, nextButton);
+  }
   return nav;
 }
 

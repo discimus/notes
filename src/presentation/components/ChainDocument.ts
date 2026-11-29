@@ -904,15 +904,18 @@ export function mountChainDocument(
         action: {
           label: 'Editar nota',
           icon: 'edit',
-          variant: 'fab',
+          variant: 'inline-primary',
           onClick: () => {
             closePreview({ restoreComposer: false });
             handlers.onEditNote?.(note.id);
           },
         },
+        navigationPlacement: 'header',
         navigation: {
           hasPrevious: Boolean(previousNote),
           hasNext: Boolean(nextNote),
+          currentIndex: noteIndex,
+          total: currentTab.notes.length,
           onPrevious: () => {
             if (previousNote) navigatePreviewTo(previousNote.id);
           },
@@ -1162,6 +1165,20 @@ export function mountChainDocument(
       dirtyCount > 0 ? 'Documento · há notas não salvas' : 'Documento';
     syncActionFooter();
     requestAnimationFrame(syncComposerInset);
+  };
+
+  const collapseComposerWithFeedback = (): void => {
+    const dirtyCount = currentTab.noteTabs.filter(isChainNoteTabDirty).length;
+    handlers.onCollapseComposer?.();
+    if (dirtyCount > 0) {
+      snackbar.success(
+        dirtyCount === 1 ? '1 nota não salva' : `${dirtyCount} notas não salvas`,
+        {
+          label: 'Retomar',
+          onClick: () => handlers.onExpandComposer?.(),
+        }
+      );
+    }
   };
 
   const renderTags = (): void => {
@@ -1846,7 +1863,7 @@ export function mountChainDocument(
     }
     if (currentTab.composerCollapsed) return;
 
-    handlers.onCollapseComposer?.();
+    collapseComposerWithFeedback();
   };
   scroll.addEventListener('click', onHistoryClick);
 
@@ -1901,7 +1918,7 @@ export function mountChainDocument(
 
     event.preventDefault();
     event.stopPropagation();
-    handlers.onCollapseComposer?.();
+    collapseComposerWithFeedback();
   };
   root.addEventListener('keydown', onEditorKeyDown);
 
@@ -1942,12 +1959,13 @@ export function mountChainDocument(
 
   const syncNoteEditor = (): void => {
     const noteTab = activeNoteTab();
+    const hasAnyTab = currentTab.noteTabs.length > 0;
 
     if (!noteTab) {
       renderedNoteTabId = null;
       composer.hidden = true;
       composer.value = '';
-      emptyNote.hidden = false;
+      emptyNote.hidden = hasAnyTab;
       contentTypeMenu.element.hidden = true;
       panel.removeAttribute('aria-labelledby');
       save.disabled = true;

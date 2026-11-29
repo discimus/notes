@@ -3189,6 +3189,7 @@
   max-width: 100%;
 }
 .chain-note-tabbar {
+  position: relative;
   flex-shrink: 0;
   min-height: 44px;
   display: flex;
@@ -3203,6 +3204,21 @@
   min-width: 0;
   overflow-x: auto;
   min-height: 44px;
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black var(--spacing-3),
+    black calc(100% - var(--spacing-3)),
+    transparent 100%
+  );
+  mask-composite: intersect;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black var(--spacing-3),
+    black calc(100% - var(--spacing-3)),
+    transparent 100%
+  );
 }
 .editor-tabs--nested .editor-tab {
   flex-basis: 180px;
