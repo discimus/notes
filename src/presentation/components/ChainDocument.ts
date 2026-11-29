@@ -39,7 +39,10 @@ import {
 import { renderLinkedText } from './LinkedText.js';
 import { renderMarkdownContent } from './MarkdownContent.js';
 import { highlightTextInElement } from './SearchHighlight.js';
-import { renderNotePreview } from './NotePreview.js';
+import {
+  renderNotePreview,
+  renderNotePreviewEmptyState,
+} from './NotePreview.js';
 import { getTimelineChainColors } from '../app/timelineColors.js';
 import {
   SCROLL_ACTION_COMPACT_DELTA_MIN,
@@ -894,7 +897,7 @@ export function mountChainDocument(
     });
 
     if (!note) {
-      previewHost.replaceChildren();
+      renderNotePreviewEmptyState(previewHost);
       scroll.scrollTop = previousScrollTop;
       if (wasOpen) restoreComposerAfterPreview();
       return;

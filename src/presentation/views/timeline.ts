@@ -12,7 +12,10 @@ import type { ChainSummaryDTO, TagDTO, TimelineEntryDTO } from '@application/dto
 import { renderLinkedText } from '../components/LinkedText.js';
 import { renderMarkdownContent } from '../components/MarkdownContent.js';
 import { highlightTextInElement } from '../components/SearchHighlight.js';
-import { renderNotePreview } from '../components/NotePreview.js';
+import {
+  renderNotePreview,
+  renderNotePreviewEmptyState,
+} from '../components/NotePreview.js';
 import { renderEmptyDetail, renderLoadingState } from '../components/states.js';
 import { renderNavToggle } from '../components/NavToggle.js';
 import { getTimelineChainColors } from '../app/timelineColors.js';
@@ -1376,7 +1379,8 @@ function renderTimelinePreview(host: HTMLElement, state: AppState): void {
 
   if (!entry) {
     host.hidden = true;
-    host.setAttribute('inert', '');
+    host.removeAttribute('inert');
+    renderNotePreviewEmptyState(host);
     return;
   }
   host.removeAttribute('inert');

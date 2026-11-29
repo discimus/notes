@@ -497,8 +497,9 @@
   --timeline-preview-action-bar-size: 72px;
   position: relative;
   flex: 0 0 auto;
-  width: min(400px, 36%);
+  width: clamp(320px, 32vw, 400px);
   min-width: 0;
+  min-height: 0;
   overflow: hidden;
   border-left: 1px solid var(--md-sys-color-outline-variant);
   background-color: var(--md-sys-color-surface-container-lowest);
@@ -512,19 +513,57 @@
       var(--md-sys-motion-easing-standard),
     display var(--md-sys-motion-duration-medium2) allow-discrete;
 }
-/* Chrome compartilhado entre a prévia do Editor e a da Timeline. */
-.chain-document--preview-open .chain-note-preview,
-.timeline-panel__content > .timeline-preview {
+.timeline-preview__empty {
+  flex: 1;
+  padding: var(--spacing-8) var(--spacing-5);
+  gap: var(--spacing-3);
+}
+.timeline-preview__empty .empty-state__icon,
+.timeline-preview__empty .empty-state__icon .material-symbols-rounded {
+  font-size: 48px;
+}
+/* Prévia do Editor: overlay apenas em containers estreitos. */
+.chain-document--preview-open .chain-note-preview {
   position: absolute;
-  inset: 0 0 0 auto;
+  inset: 0 0 var(--chain-composer-inset, 72px) auto;
   z-index: 25;
   width: min(420px, 100%);
   min-width: 0;
   border-left: 1px solid var(--md-sys-color-outline-variant);
   box-shadow: var(--md-sys-elevation-3);
 }
-.chain-document--preview-open .chain-note-preview {
-  bottom: var(--chain-composer-inset, 72px);
+/* Prévia do Editor ancorada como coluna fixa à direita. */
+@container (min-width: 800px) {
+  .chain-document .chain-document__body {
+    flex-direction: row;
+    min-width: 0;
+  }
+  .chain-document .chain-document__scroll {
+    min-width: 0;
+  }
+  .chain-document .chain-note-preview {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    flex: 0 0 auto;
+    width: clamp(320px, 36cqi, 400px);
+    min-height: 0;
+    box-shadow: none;
+  }
+  /* A coluna permanece reservada mesmo sem nota selecionada. */
+  .chain-document .chain-note-preview[hidden] {
+    display: flex;
+    width: clamp(320px, 36cqi, 400px);
+    opacity: 1;
+    pointer-events: none;
+  }
+  .chain-document .chain-composer:not(.chain-composer--fullscreen) {
+    right: clamp(320px, 36cqi, 400px);
+  }
+  /* Painel ancorado: fechar deixaria de colapsar a coluna. */
+  .chain-document .chain-note-preview .timeline-preview__close {
+    display: none;
+  }
 }
 @container (max-width: 799px) {
   .chain-document--preview-open .chain-note-preview {
@@ -597,6 +636,19 @@
   width: 0;
   opacity: 0;
   pointer-events: none;
+}
+/* A coluna da Timeline permanece reservada mesmo sem nota selecionada. */
+@media (min-width: 901px) {
+  .timeline-panel__content > .timeline-preview[hidden] {
+    display: flex;
+    width: clamp(320px, 32vw, 400px);
+    opacity: 1;
+    pointer-events: none;
+  }
+  /* Painel ancorado: fechar deixaria de colapsar a coluna. */
+  .timeline-panel__content > .timeline-preview .timeline-preview__close {
+    display: none;
+  }
 }
 @starting-style {
   .timeline-preview {
@@ -1035,7 +1087,9 @@
 }
 @media (max-width: 900px) {
   .timeline-panel__content > .timeline-preview {
+    position: absolute;
     inset: 0;
+    z-index: 25;
     width: 100%;
     height: auto;
     max-height: none;

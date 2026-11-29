@@ -15,6 +15,7 @@ import {
 import { renderLinkedText } from './LinkedText.js';
 import { renderMarkdownContent } from './MarkdownContent.js';
 import { highlightTextInElement } from './SearchHighlight.js';
+import { renderEmptyDetail } from './states.js';
 
 interface PreviewScrollState {
   scroller: HTMLElement;
@@ -63,6 +64,22 @@ export interface NotePreviewOptions {
   navigationPlacement?: 'header' | 'footer';
 }
 
+export function renderNotePreviewEmptyState(host: HTMLElement): void {
+  if (host.classList.contains('timeline-preview--empty')) return;
+
+  const empty = renderEmptyDetail(
+    'visibility',
+    'Prévia da nota',
+    'Selecione uma nota para visualizar o conteúdo completo.'
+  );
+  empty.classList.add('timeline-preview__empty');
+
+  host.replaceChildren(empty);
+  host.classList.add('timeline-preview--empty');
+  host.classList.remove('timeline-preview--with-fab');
+  host.classList.remove('timeline-preview--actions-compact');
+}
+
 export function renderNotePreview(
   host: HTMLElement,
   entry: NotePreviewEntry,
@@ -80,6 +97,7 @@ export function renderNotePreview(
   disposePreviewScroll(host);
   host.hidden = false;
   host.replaceChildren();
+  host.classList.remove('timeline-preview--empty');
   host.dataset['previewNoteId'] = entry.note.id;
 
   const accent =
