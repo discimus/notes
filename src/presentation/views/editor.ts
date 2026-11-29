@@ -532,6 +532,9 @@ export function mountEditorView(
       onCollapseComposer: () => {
         store.setChainComposerCollapsed(tab.id, true);
       },
+      onSetComposerCollapsed: (collapsed) => {
+        store.setChainComposerCollapsed(tab.id, collapsed);
+      },
       onImportFiles: (files) => {
         void importFilesToChain(tab.chainId, files);
       },

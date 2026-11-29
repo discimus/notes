@@ -113,6 +113,7 @@ export interface ChainDocumentHandlers {
   onRenameNote?: (noteTabId: string, fileName: string) => void;
   onNewDocument?: (options?: { fromPreview?: boolean }) => void;
   onCollapseComposer?: () => void;
+  onSetComposerCollapsed?: (collapsed: boolean) => void;
   onImportFiles?: (files: File[]) => void;
   onImportFolderDrop?: (dataTransfer: DataTransfer) => void;
   onRename?: () => void;
@@ -553,6 +554,7 @@ export function mountChainDocument(
   let previewQuery = '';
   let selectionMode = false;
   let composerFullscreen = false;
+  let composerExpandedBeforePreview: boolean | null = null;
   const selectedNoteIds = new Set<string>();
   const audioRecorder = createInlineAudioRecorder({
     ...(handlers.startAudioRecordingFn
@@ -835,8 +837,17 @@ export function mountChainDocument(
       : new ResizeObserver(() => syncComposerInset());
   composerResizeObserver?.observe(composerShell);
 
+  function restoreComposerAfterPreview(): void {
+    const shouldRestore = composerExpandedBeforePreview === true;
+    composerExpandedBeforePreview = null;
+    if (shouldRestore) {
+      handlers.onSetComposerCollapsed?.(false);
+    }
+  }
+
   function syncPreview(): void {
     const previousScrollTop = scroll.scrollTop;
+    const wasOpen = previewNoteId !== null;
     const note =
       previewNoteId === null
         ? undefined
@@ -856,6 +867,7 @@ export function mountChainDocument(
     if (!note) {
       previewHost.replaceChildren();
       scroll.scrollTop = previousScrollTop;
+      if (wasOpen) restoreComposerAfterPreview();
       return;
     }
 
@@ -886,7 +898,7 @@ export function mountChainDocument(
           icon: 'edit',
           variant: 'fab',
           onClick: () => {
-            closePreview();
+            closePreview({ restoreComposer: false });
             handlers.onEditNote?.(note.id);
           },
         },
@@ -912,15 +924,35 @@ export function mountChainDocument(
     focusPreviewNote(noteId);
   }
 
-  function closePreview(): void {
+  function closePreview(
+    options: { restoreComposer?: boolean } = {}
+  ): void {
     previewNoteId = null;
     previewQuery = '';
     syncPreview();
+    if (options.restoreComposer === false) {
+      composerExpandedBeforePreview = null;
+      return;
+    }
+    restoreComposerAfterPreview();
   }
 
   function openPreview(noteId: string, query = ''): void {
+    const opening = previewNoteId === null;
     previewNoteId = noteId;
     previewQuery = query;
+
+    if (opening) {
+      composerExpandedBeforePreview = !currentTab.composerCollapsed;
+      if (composerExpandedBeforePreview) {
+        if (handlers.onSetComposerCollapsed) {
+          handlers.onSetComposerCollapsed(true);
+        } else {
+          handlers.onCollapseComposer?.();
+        }
+      }
+    }
+
     syncPreview();
   }
 
@@ -1805,6 +1837,7 @@ export function mountChainDocument(
     }
     if (previewNoteId !== null) {
       closePreview();
+      return;
     }
     if (currentTab.composerCollapsed) return;
 
@@ -2035,7 +2068,7 @@ export function mountChainDocument(
 
   documentAction.addEventListener('click', () => {
     const fromPreview = previewNoteId !== null;
-    if (fromPreview) closePreview();
+    if (fromPreview) closePreview({ restoreComposer: false });
     handlers.onNewDocument?.(fromPreview ? { fromPreview: true } : undefined);
   });
 
