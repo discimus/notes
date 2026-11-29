@@ -1939,6 +1939,9 @@
   min-height: 48px;
   padding: 0 var(--spacing-4);
 }
+.app-shell--compact .chain-composer__placeholder {
+  padding-inline: var(--spacing-3);
+}
 .app-shell--compact .chain-note-empty {
   padding: var(--spacing-4);
 }

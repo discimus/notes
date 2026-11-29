@@ -230,8 +230,12 @@ export function paintInlineAudioButton(
   button.dataset['audioState'] = state?.status ?? 'idle';
 
   if (kind === 'chain') {
-    const icon = button.querySelector<HTMLElement>('.chain-quick-action__icon');
-    const label = button.querySelector<HTMLElement>('.chain-quick-action__label');
+    const icon = button.querySelector<HTMLElement>(
+      '.chain-quick-action__icon, .chain-enrichment-action__icon'
+    );
+    const label = button.querySelector<HTMLElement>(
+      '.chain-quick-action__label, .chain-enrichment-action__label'
+    );
     if (icon) icon.textContent = recording ? 'stop' : 'mic';
     if (label) {
       label.textContent = state

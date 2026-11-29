@@ -32,7 +32,10 @@ import { mountInlineTagEditor } from './InlineTagEditor.js';
 import type { InlineTagEditorView } from './InlineTagEditor.js';
 import { mountContentTypeMenu } from './ContentTypeMenu.js';
 import { mountPeriodMenu } from './PeriodMenu.js';
-import { renderQuickActions } from './QuickActions.js';
+import {
+  renderEnrichmentActions,
+  renderQuickActions,
+} from './QuickActions.js';
 import { renderLinkedText } from './LinkedText.js';
 import { renderMarkdownContent } from './MarkdownContent.js';
 import { highlightTextInElement } from './SearchHighlight.js';
@@ -445,6 +448,12 @@ export function mountChainDocument(
             </button>
           </div>
 
+          <div class="chain-composer__toolbar" id="chain-composer-toolbar" hidden>
+            ${renderEnrichmentActions({
+              pasteEnabled: Boolean(handlers.onPasteText),
+            })}
+          </div>
+
           <div class="chain-note-editor" id="chain-note-panel" role="tabpanel">
             <textarea class="chain-composer__input" id="chain-composer-input"
               placeholder="Escreva uma nova nota para esta coleção..."
@@ -548,6 +557,18 @@ export function mountChainDocument(
   const activeLine = mountActiveLineHighlight(composer, panel);
   const composerShell = root.querySelector<HTMLElement>('#chain-composer')!;
   const composerBody = root.querySelector<HTMLElement>('#chain-composer-body')!;
+  const composerToolbar = root.querySelector<HTMLElement>(
+    '#chain-composer-toolbar'
+  )!;
+  const toolbarImage = composerToolbar.querySelector<HTMLButtonElement>(
+    '[data-enrichment-action="image"]'
+  )!;
+  const toolbarAudio = composerToolbar.querySelector<HTMLButtonElement>(
+    '[data-enrichment-action="audio"]'
+  )!;
+  const toolbarLink = composerToolbar.querySelector<HTMLButtonElement>(
+    '[data-enrichment-action="paste"]'
+  )!;
   const previewHost = root.querySelector<HTMLElement>('#chain-note-preview')!;
   const fullscreenIcon = fullscreenButton.querySelector<HTMLElement>(
     '.material-symbols-rounded'
@@ -1110,6 +1131,11 @@ export function mountChainDocument(
       ...selectionOptions,
     });
   });
+  const hasEnrichmentActions = (): boolean =>
+    Boolean(handlers.onAddChainImages) ||
+    Boolean(handlers.onSaveChainAudio) ||
+    Boolean(handlers.onPasteText);
+
   const syncComposerState = (tabValue: ChainTab): void => {
     const dirtyCount = tabValue.noteTabs.filter(isChainNoteTabDirty).length;
     const dirty = dirtyCount > 0;
@@ -1132,6 +1158,7 @@ export function mountChainDocument(
       composerFullscreen
     );
     composerBody.hidden = collapsed;
+    composerToolbar.hidden = collapsed || !hasEnrichmentActions();
     composerPlaceholder.hidden = !collapsed;
     composerPlaceholder.textContent =
       draftPreview.length > 0 ? draftPreview : 'Escreva uma nova nota…';
@@ -1784,7 +1811,9 @@ export function mountChainDocument(
     const activeKey = audioRecorder.getActiveKey();
     const recording = activeKey !== null;
     root
-      .querySelectorAll<HTMLButtonElement>('.chain-quick-action')
+      .querySelectorAll<HTMLButtonElement>(
+        '.chain-quick-action, .chain-enrichment-action'
+      )
       .forEach((button) => {
         setAudioActionLock(
           button,
@@ -1805,43 +1834,72 @@ export function mountChainDocument(
     const hasNotes = currentTab.notes.length > 0;
     const canAddImages = hasNotes || Boolean(handlers.onAddChainImages);
     const canAddAudio = hasNotes || Boolean(handlers.onSaveChainAudio);
-    quickImage.disabled = !canAddImages;
-    quickAudio.disabled = !canAddAudio;
 
-    if (canAddImages) {
-      quickImage.title = 'Adicionar imagem em uma nova nota';
-      quickImage.setAttribute('aria-label', 'Adicionar imagem em uma nova nota');
-    } else {
-      quickImage.title = 'Em breve';
-      quickImage.setAttribute('aria-label', 'Imagem, em breve');
-    }
+    const syncImageAction = (button: HTMLButtonElement): void => {
+      button.disabled = !canAddImages;
+      if (canAddImages) {
+        button.title = 'Adicionar imagem em uma nova nota';
+        button.setAttribute(
+          'aria-label',
+          'Adicionar imagem em uma nova nota'
+        );
+      } else {
+        button.title = 'Em breve';
+        button.setAttribute('aria-label', 'Imagem, em breve');
+      }
+    };
 
-    if (canAddAudio) {
-      quickAudio.title = 'Gravar áudio em uma nova nota';
-      quickAudio.setAttribute('aria-label', 'Gravar áudio em uma nova nota');
-    } else {
-      quickAudio.title = 'Em breve';
-      quickAudio.setAttribute('aria-label', 'Audio, em breve');
-    }
+    const syncAudioAction = (button: HTMLButtonElement): void => {
+      button.disabled = !canAddAudio;
+      if (canAddAudio) {
+        button.title = 'Gravar áudio em uma nova nota';
+        button.setAttribute('aria-label', 'Gravar áudio em uma nova nota');
+      } else {
+        button.title = 'Em breve';
+        button.setAttribute('aria-label', 'Audio, em breve');
+      }
+    };
+
+    syncImageAction(quickImage);
+    syncImageAction(toolbarImage);
+    syncAudioAction(quickAudio);
+    syncAudioAction(toolbarAudio);
+
+    toolbarLink.disabled = !handlers.onPasteText;
+    composerToolbar.hidden =
+      currentTab.composerCollapsed || !hasEnrichmentActions();
+
     syncAudioButtons();
   };
 
-  quickImage.addEventListener('click', () => {
+  const triggerChainImage = (): void => {
     void pickImagesWithClipboardFallback((files) => {
       handlers.onAddChainImages?.(files);
     });
-  });
+  };
+
+  const triggerChainAudio = (): void => {
+    if (!handlers.onSaveChainAudio) return;
+    audioRecorder.toggle(CHAIN_AUDIO_KEY, handlers.onSaveChainAudio);
+  };
+
+  const triggerPaste = (): void => {
+    handlers.onPasteText?.();
+  };
+
+  quickImage.addEventListener('click', triggerChainImage);
+  toolbarImage.addEventListener('click', triggerChainImage);
 
   quickAudio.dataset['audioKey'] = CHAIN_AUDIO_KEY;
   quickAudio.dataset['audioKind'] = 'chain';
-  quickAudio.addEventListener('click', () => {
-    if (!handlers.onSaveChainAudio) return;
-    audioRecorder.toggle(CHAIN_AUDIO_KEY, handlers.onSaveChainAudio);
-  });
+  quickAudio.addEventListener('click', triggerChainAudio);
 
-  quickLink.addEventListener('click', () => {
-    handlers.onPasteText?.();
-  });
+  toolbarAudio.dataset['audioKey'] = CHAIN_AUDIO_KEY;
+  toolbarAudio.dataset['audioKind'] = 'chain';
+  toolbarAudio.addEventListener('click', triggerChainAudio);
+
+  quickLink.addEventListener('click', triggerPaste);
+  toolbarLink.addEventListener('click', triggerPaste);
 
   const onHistoryClick = (event: MouseEvent): void => {
     const target = event.target as Element | null;
