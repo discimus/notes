@@ -900,18 +900,24 @@ export function renderTimelineLayout(state: AppState): HTMLElement {
   });
 
   layout.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !appState.get().timelineNoteSelectionMode) {
-      return;
-    }
+    if (event.key !== 'Escape') return;
     const target = event.target as Element | null;
     if (
       target?.closest('#timeline-filters-details, .dialog-backdrop, .timeline-saved-menu')
     ) {
       return;
     }
+    const current = appState.get();
+    if (current.timelineNoteSelectionMode) {
+      event.preventDefault();
+      event.stopPropagation();
+      AppController.exitTimelineNoteSelection();
+      return;
+    }
+    if (current.timelinePreviewNoteId === null) return;
     event.preventDefault();
     event.stopPropagation();
-    AppController.exitTimelineNoteSelection();
+    appState.set({ timelinePreviewNoteId: null });
   });
 
   renderTimelineFilters(header, state);
@@ -1447,6 +1453,7 @@ function renderTimelinePreview(host: HTMLElement, state: AppState): void {
     action: {
       label: 'Abrir coleção',
       icon: 'open_in_new',
+      variant: 'inline-primary',
       onClick: () => {
         void AppController.openTimelineResult(
           entry.chainId,
@@ -1455,10 +1462,13 @@ function renderTimelinePreview(host: HTMLElement, state: AppState): void {
         );
       },
     },
+    navigationPlacement: 'header',
     navigation: {
       hasPrevious,
       hasNext,
       busy: state.timelineIsLoadingMore || state.timelineIsLoadingPrevious,
+      currentIndex: state.timelineLoadedOffset + index,
+      total: state.timelineTotal,
       onPrevious: () => navigate(-1),
       onNext: () => navigate(1),
     },

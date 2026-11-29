@@ -512,6 +512,34 @@
       var(--md-sys-motion-easing-standard),
     display var(--md-sys-motion-duration-medium2) allow-discrete;
 }
+/* Chrome compartilhado entre a prévia do Editor e a da Timeline. */
+.chain-document--preview-open .chain-note-preview,
+.timeline-panel__content > .timeline-preview {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 25;
+  width: min(420px, 100%);
+  min-width: 0;
+  border-left: 1px solid var(--md-sys-color-outline-variant);
+  box-shadow: var(--md-sys-elevation-3);
+}
+.chain-document--preview-open .chain-note-preview {
+  bottom: var(--chain-composer-inset, 72px);
+}
+@container (max-width: 799px) {
+  .chain-document--preview-open .chain-note-preview {
+    inset: 0;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    border-left: 0;
+    border-top: 0;
+    border-radius: 0;
+    background-color: var(--md-sys-color-surface-container-low);
+    box-shadow: none;
+  }
+}
 .timeline-preview__scroll {
   flex: 1 1 auto;
   min-height: 0;
@@ -1006,14 +1034,17 @@
   background-color: var(--md-sys-color-primary-container);
 }
 @media (max-width: 900px) {
-  .timeline-preview {
-    position: absolute;
-    inset: 0 0 0 auto;
-    z-index: 25;
-    width: min(420px, 100%);
-    min-width: 0;
-    border-left: 1px solid var(--md-sys-color-outline-variant);
-    box-shadow: var(--md-sys-elevation-3);
+  .timeline-panel__content > .timeline-preview {
+    inset: 0;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    border-left: 0;
+    border-top: 0;
+    border-radius: 0;
+    background-color: var(--md-sys-color-surface-container-low);
+    box-shadow: none;
   }
 }
 .timeline-entry {
