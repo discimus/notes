@@ -112,6 +112,7 @@ export interface ChainDocumentHandlers {
   onCloseNote: (noteTabId: string) => void;
   onRenameNote?: (noteTabId: string, fileName: string) => void;
   onNewDocument?: (options?: { fromPreview?: boolean }) => void;
+  onCollapseComposer?: () => void;
   onImportFiles?: (files: File[]) => void;
   onImportFolderDrop?: (dataTransfer: DataTransfer) => void;
   onRename?: () => void;
@@ -434,61 +435,66 @@ export function mountChainDocument(
       </div>
 
       <div class="chain-composer" id="chain-composer">
-      <div class="chain-composer__body" id="chain-composer-body">
-        <div class="chain-note-tabbar">
-          <div class="editor-tabs editor-tabs--nested" id="chain-note-tabs"></div>
-          <button class="btn-icon" id="chain-note-new" type="button" aria-label="Novo documento" title="Novo documento">
-            <span class="material-symbols-rounded" aria-hidden="true">add</span>
-          </button>
-        </div>
-
-        <div class="chain-note-editor" id="chain-note-panel" role="tabpanel">
-          <textarea class="chain-composer__input" id="chain-composer-input"
-            placeholder="Escreva uma nova nota para esta coleção..."
-            aria-label="Conteúdo da nota"></textarea>
-          <div class="chain-note-empty" id="chain-note-empty" hidden>
-            <span class="material-symbols-rounded chain-note-empty__icon" aria-hidden="true">edit_note</span>
-            <p class="chain-note-empty__title">Nenhuma nota em edição</p>
-            <p class="chain-note-empty__body">Crie um novo documento para adicionar à coleção.</p>
-            <button class="btn btn-tonal" id="chain-note-empty-new" type="button">
+        <div class="chain-composer__body" id="chain-composer-body">
+          <div class="chain-note-tabbar">
+            <div class="editor-tabs editor-tabs--nested" id="chain-note-tabs"></div>
+            <button class="btn-icon" id="chain-note-new" type="button" aria-label="Novo documento" title="Novo documento">
               <span class="material-symbols-rounded" aria-hidden="true">add</span>
-              Novo documento
             </button>
+          </div>
+
+          <div class="chain-note-editor" id="chain-note-panel" role="tabpanel">
+            <textarea class="chain-composer__input" id="chain-composer-input"
+              placeholder="Escreva uma nova nota para esta coleção..."
+              aria-label="Conteúdo da nota"></textarea>
+            <div class="chain-note-empty" id="chain-note-empty" hidden>
+              <span class="material-symbols-rounded chain-note-empty__icon" aria-hidden="true">edit_note</span>
+              <p class="chain-note-empty__title">Nenhuma nota em edição</p>
+              <p class="chain-note-empty__body">Crie um novo documento para adicionar à coleção.</p>
+              <button class="btn btn-tonal" id="chain-note-empty-new" type="button">
+                <span class="material-symbols-rounded" aria-hidden="true">add</span>
+                Novo documento
+              </button>
+            </div>
           </div>
         </div>
 
         <div class="chain-composer__footer">
+          <button class="chain-composer__placeholder" id="chain-composer-placeholder" type="button">
+            Escreva uma nova nota…
+          </button>
           <span class="chain-composer__status" id="chain-composer-status" aria-live="polite"></span>
           <div class="chain-composer__actions">
+            ${renderQuickActions({
+              documentId: 'chain-action-document',
+              groupId: 'chain-quick-actions',
+              badgeId: 'chain-unsaved-badge',
+              controls: 'chain-composer-body',
+              expanded: false,
+              imageId: 'chain-action-image',
+              audioId: 'chain-action-audio',
+              linkId: 'chain-action-link',
+              pasteEnabled: Boolean(handlers.onPasteText),
+              variant: 'composer',
+            })}
             <span id="chain-content-type"></span>
-            <span class="chain-composer__hint">Ctrl+S para adicionar</span>
-            <button class="btn btn-filled" id="chain-composer-save" type="button">
+            <span class="chain-composer__hint">Ctrl+Enter / Ctrl+S</span>
+            <button class="btn-icon chain-composer__fullscreen" id="chain-composer-fullscreen" type="button"
+              aria-label="Expandir compositor em tela cheia" title="Tela cheia" aria-pressed="false">
+              <span class="material-symbols-rounded" aria-hidden="true">open_in_full</span>
+            </button>
+            <button class="btn btn-filled chain-composer__save" id="chain-composer-save" type="button">
               <span class="material-symbols-rounded" aria-hidden="true">add</span>
               <span id="chain-composer-save-label">Adicionar</span>
             </button>
           </div>
         </div>
       </div>
-      </div>
 
       <aside class="timeline-preview chain-note-preview" id="chain-note-preview" aria-label="Prévia da nota" hidden></aside>
     </div>
 
     <p class="sr-only" id="chain-period-status" role="status" aria-live="polite"></p>
-
-    <footer class="chain-document__footer">
-      ${renderQuickActions({
-        documentId: 'chain-action-document',
-        groupId: 'chain-quick-actions',
-          badgeId: 'chain-unsaved-badge',
-          controls: 'chain-composer-body',
-          expanded: false,
-          imageId: 'chain-action-image',
-          audioId: 'chain-action-audio',
-          linkId: 'chain-action-link',
-          pasteEnabled: Boolean(handlers.onPasteText),
-        })}
-    </footer>
 
     <div class="chain-document__drop-overlay" id="chain-drop-overlay" hidden aria-hidden="true">
       <span class="material-symbols-rounded chain-document__drop-icon" aria-hidden="true">upload_file</span>
@@ -528,6 +534,12 @@ export function mountChainDocument(
   const composer = root.querySelector<HTMLTextAreaElement>('#chain-composer-input')!;
   const emptyNote = root.querySelector<HTMLElement>('#chain-note-empty')!;
   const composerStatus = root.querySelector<HTMLElement>('#chain-composer-status')!;
+  const composerPlaceholder = root.querySelector<HTMLButtonElement>(
+    '#chain-composer-placeholder'
+  )!;
+  const fullscreenButton = root.querySelector<HTMLButtonElement>(
+    '#chain-composer-fullscreen'
+  )!;
   const contentTypeHost = root.querySelector<HTMLElement>('#chain-content-type')!;
   const save = root.querySelector<HTMLButtonElement>('#chain-composer-save')!;
   const saveLabel = root.querySelector<HTMLElement>('#chain-composer-save-label')!;
@@ -535,12 +547,12 @@ export function mountChainDocument(
   const composerShell = root.querySelector<HTMLElement>('#chain-composer')!;
   const composerBody = root.querySelector<HTMLElement>('#chain-composer-body')!;
   const previewHost = root.querySelector<HTMLElement>('#chain-note-preview')!;
-  const actionFooter = root.querySelector<HTMLElement>('.chain-document__footer')!;
 
   let currentTab = tab;
   let previewNoteId: string | null = null;
   let previewQuery = '';
   let selectionMode = false;
+  let composerFullscreen = false;
   const selectedNoteIds = new Set<string>();
   const audioRecorder = createInlineAudioRecorder({
     ...(handlers.startAudioRecordingFn
@@ -782,27 +794,46 @@ export function mountChainDocument(
     autoEditFrame = null;
   };
 
-  const syncActionOverlaySpace = (): void => {
-    if (!currentTab.composerCollapsed) return;
-
-    const footerRect = actionFooter.getBoundingClientRect();
-    if (footerRect.height <= 0) return;
-
+  const syncComposerInset = (): void => {
     const rootRect = root.getBoundingClientRect();
-    const space = Math.max(0, Math.ceil(rootRect.bottom - footerRect.top));
+    const composerRect = composerShell.getBoundingClientRect();
+    const height =
+      composerRect.height > 0
+        ? composerRect.height
+        : composerShell.offsetHeight;
+    if (height <= 0) return;
+
+    const space = Math.max(
+      0,
+      Math.ceil(
+        composerRect.height > 0 ? rootRect.bottom - composerRect.top : height
+      )
+    );
     if (space <= 0) return;
 
     const value = `${space}px`;
-    if (
-      root.style.getPropertyValue('--chain-actions-overlay-space') === value
-    ) {
+    if (root.style.getPropertyValue('--chain-composer-inset') === value) {
       return;
     }
-    root.style.setProperty('--chain-actions-overlay-space', value);
+    root.style.setProperty('--chain-composer-inset', value);
   };
 
-  const onActionSpaceResize = (): void => syncActionOverlaySpace();
-  window.addEventListener('resize', onActionSpaceResize);
+  const composerOverlayHeight = (): number => {
+    const height = composerShell.getBoundingClientRect().height;
+    if (height > 0) return height;
+    const measured = Number.parseFloat(
+      root.style.getPropertyValue('--chain-composer-inset')
+    );
+    return Number.isFinite(measured) ? measured : 0;
+  };
+
+  const onComposerResize = (): void => syncComposerInset();
+  window.addEventListener('resize', onComposerResize);
+  const composerResizeObserver =
+    typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(() => syncComposerInset());
+  composerResizeObserver?.observe(composerShell);
 
   function syncPreview(): void {
     const previousScrollTop = scroll.scrollTop;
@@ -1040,9 +1071,49 @@ export function mountChainDocument(
     const dirtyCount = tabValue.noteTabs.filter(isChainNoteTabDirty).length;
     const dirty = dirtyCount > 0;
     const collapsed = tabValue.composerCollapsed;
+    const active =
+      tabValue.noteTabs.find((noteTab) => noteTab.id === tabValue.activeNoteTabId) ??
+      null;
+    const draftPreview = active?.content.trim().split('\n')[0]?.trim() ?? '';
+
+    if (collapsed) {
+      composerFullscreen = false;
+    }
 
     root.classList.toggle('chain-document--notes-collapsed', collapsed);
+    composerShell.classList.toggle('chain-composer--collapsed', collapsed);
+    composerShell.classList.toggle('chain-composer--expanded', !collapsed);
+    composerShell.classList.toggle(
+      'chain-composer--fullscreen',
+      composerFullscreen
+    );
     composerBody.hidden = collapsed;
+    composerPlaceholder.hidden = !collapsed;
+    composerPlaceholder.textContent =
+      draftPreview.length > 0 ? draftPreview : 'Escreva uma nova nota…';
+    composerPlaceholder.title = draftPreview.length > 0 ? draftPreview : '';
+    composerStatus.hidden = collapsed;
+    fullscreenButton.hidden = collapsed || !active;
+    fullscreenButton.disabled = !active;
+    fullscreenButton.setAttribute(
+      'aria-pressed',
+      composerFullscreen ? 'true' : 'false'
+    );
+    fullscreenButton.setAttribute(
+      'aria-label',
+      composerFullscreen
+        ? 'Sair da tela cheia do compositor'
+        : 'Expandir compositor em tela cheia'
+    );
+    fullscreenButton.title = composerFullscreen ? 'Sair da tela cheia' : 'Tela cheia';
+    const fullscreenIcon = fullscreenButton.querySelector<HTMLElement>(
+      '.material-symbols-rounded'
+    );
+    if (fullscreenIcon) {
+      fullscreenIcon.textContent = composerFullscreen
+        ? 'close_fullscreen'
+        : 'open_in_full';
+    }
     documentAction.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     unsavedBadge.hidden = !dirty;
     documentAction.setAttribute(
@@ -1054,6 +1125,7 @@ export function mountChainDocument(
     documentAction.title =
       dirtyCount > 0 ? 'Documento · há notas não salvas' : 'Documento';
     syncActionFooter();
+    requestAnimationFrame(syncComposerInset);
   };
 
   const renderTags = (): void => {
@@ -1429,7 +1501,7 @@ export function mountChainDocument(
     ].join('|');
     const signature = notesSignature;
 
-    const initialEditorMode = handlers.initialEditorMode ?? 'latest';
+    const initialEditorMode = handlers.initialEditorMode ?? 'none';
     const hasPendingDraft = currentTab.noteTabs.some(
       (noteTab) => !noteTab.editingNoteId && noteTab.content.trim().length > 0
     );
@@ -1736,9 +1808,7 @@ export function mountChainDocument(
     }
     if (currentTab.composerCollapsed) return;
 
-    const active = activeNoteTab();
-    if (!active) return;
-    handlers.onCloseNote(active.id);
+    handlers.onCollapseComposer?.();
   };
   scroll.addEventListener('click', onHistoryClick);
 
@@ -1782,12 +1852,18 @@ export function mountChainDocument(
     }
     if (currentTab.composerCollapsed) return;
 
-    const active = activeNoteTab();
-    if (!active) return;
+    if (composerFullscreen) {
+      event.preventDefault();
+      event.stopPropagation();
+      composerFullscreen = false;
+      syncComposerState(currentTab);
+      composer.focus({ preventScroll: true });
+      return;
+    }
 
     event.preventDefault();
     event.stopPropagation();
-    handlers.onCloseNote(active.id);
+    handlers.onCollapseComposer?.();
   };
   root.addEventListener('keydown', onEditorKeyDown);
 
@@ -1944,16 +2020,34 @@ export function mountChainDocument(
     syncNoteEditor();
   });
   composer.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey)) return;
-    event.preventDefault();
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+      return;
+    }
+    if (event.key !== 'Enter' && event.key.toLowerCase() !== 's') return;
     const active = activeNoteTab();
-    if (active) handlers.onSaveNote(active.id, { closeEditor: true });
+    if (!active) return;
+    event.preventDefault();
+    event.stopPropagation();
+    handlers.onSaveNote(active.id, {
+      closeEditor: event.key === 'Enter',
+    });
   });
 
   documentAction.addEventListener('click', () => {
     const fromPreview = previewNoteId !== null;
     if (fromPreview) closePreview();
     handlers.onNewDocument?.(fromPreview ? { fromPreview: true } : undefined);
+  });
+
+  composerPlaceholder.addEventListener('click', () => {
+    handlers.onNewDocument?.();
+  });
+
+  fullscreenButton.addEventListener('click', () => {
+    if (currentTab.composerCollapsed) return;
+    composerFullscreen = !composerFullscreen;
+    syncComposerState(currentTab);
+    composer.focus({ preventScroll: true });
   });
 
   newNote.addEventListener('click', handlers.onCreateNote);
@@ -2003,14 +2097,14 @@ export function mountChainDocument(
     actionsCompact = value;
     footerCompact = value;
     syncActionFooter();
-    syncActionOverlaySpace();
+    syncComposerInset();
     syncHeaderVisibility();
   };
 
   const setActionsCompactPending = (): void => {
     actionsCompact = true;
     syncActionFooter();
-    syncActionOverlaySpace();
+    syncComposerInset();
     syncHeaderVisibility();
   };
 
@@ -2021,7 +2115,7 @@ export function mountChainDocument(
       if (actionsCompact && scroll.scrollTop > SCROLL_ACTION_COMPACT_SCROLL_MIN) {
         footerCompact = true;
         syncActionFooter();
-        syncActionOverlaySpace();
+        syncComposerInset();
       }
     }, SCROLL_ACTION_RESIZE_DELAY_MS);
   };
@@ -2077,14 +2171,19 @@ export function mountChainDocument(
     const targetTop = scroll.scrollTop + targetRect.top - scrollRect.top;
     const targetBottom = targetTop + targetRect.height;
     const viewTop = scroll.scrollTop;
-    const viewBottom = viewTop + scroll.clientHeight;
+    const bottomInset = Math.min(
+      scroll.clientHeight / 2,
+      composerOverlayHeight()
+    );
+    const visibleHeight = Math.max(80, scroll.clientHeight - bottomInset);
+    const viewBottom = viewTop + visibleHeight;
     const maxTop = Math.max(0, scroll.scrollHeight - scroll.clientHeight);
 
     let nextTop = scroll.scrollTop;
     if (targetTop < viewTop + topMargin) {
       nextTop = targetTop - topMargin;
     } else if (targetBottom > viewBottom - 16) {
-      nextTop = targetBottom - scroll.clientHeight + 16;
+      nextTop = targetBottom - visibleHeight + 16;
     }
     nextTop = Math.min(Math.max(0, nextTop), maxTop);
 
@@ -2182,6 +2281,7 @@ export function mountChainDocument(
     const chainChanged = tabValue.chainId !== currentTab.chainId;
     const notesChanged = tabValue.notes.length !== currentTab.notes.length;
     if (chainChanged) {
+      composerFullscreen = false;
       clearPeriodHighlightTimers();
       clearPeriodHighlightClasses();
       activePeriodKey = null;
@@ -2299,7 +2399,8 @@ export function mountChainDocument(
     history.removeEventListener('click', onNoteSelectionClick);
     history.removeEventListener('keydown', onHistoryKeyDown);
     root.removeEventListener('keydown', onEditorKeyDown);
-    window.removeEventListener('resize', onActionSpaceResize);
+    window.removeEventListener('resize', onComposerResize);
+    composerResizeObserver?.disconnect();
     audioRecorder.flush();
     stopAllAudioCascades();
     stopAttachmentAudio();
@@ -2333,7 +2434,7 @@ export function mountChainDocument(
   requestAnimationFrame(() => {
     if (searchTargetNoteId) scrollToSearchTarget(searchTargetNoteId);
     else if (tab.status === 'loaded') scrollToBottom();
-    syncActionOverlaySpace();
+    syncComposerInset();
   });
 
   return {

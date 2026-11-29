@@ -529,6 +529,9 @@ export function mountEditorView(
         store.ensureChainNoteTab(tab.id);
         focusChainNoteEditor(tab.id);
       },
+      onCollapseComposer: () => {
+        store.setChainComposerCollapsed(tab.id, true);
+      },
       onImportFiles: (files) => {
         void importFilesToChain(tab.chainId, files);
       },
@@ -671,6 +674,7 @@ export function mountEditorView(
           ? 'Imagem adicionada em uma nova nota.'
           : `${added} imagens adicionadas em novas notas.`;
       if (lastNoteId) {
+        revealChainNote(chainTabId, lastNoteId);
         notifyNewChainNote(chainTabId, lastNoteId, message);
       } else {
         snackbar.success(message);
@@ -693,6 +697,7 @@ export function mountEditorView(
     });
     if (result.ok) {
       if (result.note?.id) {
+        revealChainNote(chainTabId, result.note.id);
         notifyNewChainNote(
           chainTabId,
           result.note.id,
@@ -784,6 +789,7 @@ export function mountEditorView(
     } else {
       store.markChainNoteTabSaved(chainTabId, noteTabId, result.note);
     }
+    revealChainNote(chainTabId, result.note.id);
     return result.note;
   };
 
@@ -815,6 +821,7 @@ export function mountEditorView(
     if (!result.ok) return;
 
     store.appendNoteToChainTab(chainTabId, result.note);
+    revealChainNote(chainTabId, result.note.id);
     notifyNewChainNote(
       chainTabId,
       result.note.id,
@@ -1136,9 +1143,13 @@ export function mountEditorView(
 
     renderEditorTabs(tabsElement, snapshot, {
       onSelect: (id) => {
+        const previousId = store.getActiveTab()?.id ?? null;
         if (store.selectTab(id)) {
-          focusEditorTab(id);
           const tab = store.getTab(id);
+          if (tab?.kind === 'chain' && previousId !== id) {
+            store.setChainComposerCollapsed(tab.id, true);
+          }
+          focusEditorTab(id);
           if (tab?.kind === 'chain' && tab.status === 'idle') {
             void AppController.loadEditorChainTab(tab.id, tab.chainId);
           }
@@ -1248,11 +1259,8 @@ export function mountEditorView(
       const active = store.getActiveTab();
       if (!active || active.kind !== 'chain' || active.composerCollapsed) return;
 
-      const noteTab = store.getActiveChainNoteTab(active.id);
-      if (!noteTab) return;
-
       event.preventDefault();
-      void requestCloseChainNoteTab(active.id, noteTab.id);
+      store.setChainComposerCollapsed(active.id, true);
       return;
     }
 

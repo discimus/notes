@@ -55,7 +55,7 @@ function rect(top: number, height: number, bottom: number): DOMRect {
   } as DOMRect;
 }
 
-describe('Chain action overlay space', () => {
+describe('Composer overlay space', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
     appState.set({
@@ -86,65 +86,54 @@ describe('Chain action overlay space', () => {
   function mountMeasured() {
     const view = mountChainDocument(makeTab(), makeHandlers());
     const root = view.element;
-    const footer = root.querySelector<HTMLElement>('.chain-document__footer');
-    if (!footer) throw new Error('Footer não encontrado');
+    const composer = root.querySelector<HTMLElement>('#chain-composer');
+    if (!composer) throw new Error('Compositor não encontrado');
 
-    let footerTop = 880;
-    let footerHeight = 104;
+    let composerTop = 880;
+    let composerHeight = 104;
     vi.spyOn(root, 'getBoundingClientRect').mockReturnValue(rect(0, 1000, 1000));
-    vi.spyOn(footer, 'getBoundingClientRect').mockImplementation(() =>
-      rect(footerTop, footerHeight, footerTop + footerHeight)
+    vi.spyOn(composer, 'getBoundingClientRect').mockImplementation(() =>
+      rect(composerTop, composerHeight, composerTop + composerHeight)
     );
 
     return {
       view,
       root,
-      setFooter: (top: number, height: number) => {
-        footerTop = top;
-        footerHeight = height;
+      setComposer: (top: number, height: number) => {
+        composerTop = top;
+        composerHeight = height;
       },
     };
   }
 
-  it('mede dinamicamente o espaço do footer e atualiza ao mudar', () => {
-    const { root, setFooter } = mountMeasured();
+  it('mede a altura do compositor e atualiza ao mudar', () => {
+    const { root, setComposer } = mountMeasured();
 
     window.dispatchEvent(new Event('resize'));
     vi.advanceTimersByTime(0);
-    expect(root.style.getPropertyValue('--chain-actions-overlay-space')).toBe('120px');
+    expect(root.style.getPropertyValue('--chain-composer-inset')).toBe('120px');
 
-    setFooter(936, 48);
+    setComposer(936, 48);
     window.dispatchEvent(new Event('resize'));
     vi.advanceTimersByTime(0);
-    expect(root.style.getPropertyValue('--chain-actions-overlay-space')).toBe('64px');
+    expect(root.style.getPropertyValue('--chain-composer-inset')).toBe('64px');
   });
 
-  it('congela o espaço enquanto o compositor está aberto e só remede ao rolar', () => {
-    let now = Date.now();
-    vi.spyOn(Date, 'now').mockImplementation(() => now);
-    const { view, root, setFooter } = mountMeasured();
+  it('remede ao expandir e ao recolher o compositor', () => {
+    const { view, root, setComposer } = mountMeasured();
 
     window.dispatchEvent(new Event('resize'));
     vi.advanceTimersByTime(0);
-    expect(root.style.getPropertyValue('--chain-actions-overlay-space')).toBe('120px');
+    expect(root.style.getPropertyValue('--chain-composer-inset')).toBe('120px');
 
+    setComposer(600, 400);
     view.update(makeTab({ composerCollapsed: false }));
     vi.advanceTimersByTime(0);
+    expect(root.style.getPropertyValue('--chain-composer-inset')).toBe('400px');
 
-    setFooter(700, 300);
-    window.dispatchEvent(new Event('resize'));
-    vi.advanceTimersByTime(0);
-    expect(root.style.getPropertyValue('--chain-actions-overlay-space')).toBe('120px');
-
+    setComposer(936, 48);
     view.update(makeTab({ composerCollapsed: true }));
     vi.advanceTimersByTime(0);
-    expect(root.style.getPropertyValue('--chain-actions-overlay-space')).toBe('120px');
-
-    now += 200;
-    root
-      .querySelector<HTMLElement>('#chain-document-scroll')
-      ?.dispatchEvent(new Event('scroll'));
-    vi.advanceTimersByTime(150);
-    expect(root.style.getPropertyValue('--chain-actions-overlay-space')).toBe('300px');
+    expect(root.style.getPropertyValue('--chain-composer-inset')).toBe('64px');
   });
 });

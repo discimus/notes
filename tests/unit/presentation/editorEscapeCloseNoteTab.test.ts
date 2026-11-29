@@ -122,7 +122,7 @@ describe('Editor close note edit tab with Escape', () => {
     return composer;
   }
 
-  it('fecha a aba de edição ativa e recolhe o compositor', async () => {
+  it('recolhe o compositor ao pressionar Escape preservando a edição', async () => {
     const { store, chainId } = mountWithNotes([first, second]);
     const composer = await waitForAutoPreview(store, chainId);
 
@@ -131,12 +131,13 @@ describe('Editor close note edit tab with Escape', () => {
     await vi.waitFor(() => {
       const tab = store.getTab(chainId);
       if (!tab || tab.kind !== 'chain') throw new Error('Coleção não encontrada');
-      expect(tab.noteTabs).toHaveLength(0);
+      expect(tab.noteTabs).toHaveLength(1);
       expect(tab.composerCollapsed).toBe(true);
     });
+    expect(findEditTab(store, chainId, 'note-2')).not.toBeNull();
   });
 
-  it('fecha a aba mesmo quando outro handler bloqueia o evento', async () => {
+  it('recolhe mesmo quando outro handler bloqueia o evento', async () => {
     const { store, chainId } = mountWithNotes([first, second]);
     const composer = await waitForAutoPreview(store, chainId);
 
@@ -149,8 +150,11 @@ describe('Editor close note edit tab with Escape', () => {
     pressEscape(composer);
 
     await vi.waitFor(() => {
-      expect(findEditTab(store, chainId, 'note-2')).toBeNull();
+      const tab = store.getTab(chainId);
+      if (!tab || tab.kind !== 'chain') throw new Error('Coleção não encontrada');
+      expect(tab.composerCollapsed).toBe(true);
     });
+    expect(findEditTab(store, chainId, 'note-2')).not.toBeNull();
   });
 
   it('não fecha a aba ao cancelar a edição de tag com Esc', async () => {
@@ -193,7 +197,7 @@ describe('Editor close note edit tab with Escape', () => {
     expect(findEditTab(store, chainId, 'note-2')).not.toBeNull();
   });
 
-  it('fecha apenas a aba ativa quando há mais de uma edição', async () => {
+  it('recolhe o compositor preservando todas as edições abertas', async () => {
     const { store, host, chainId } = mountWithNotes([first, second]);
     const composer = await waitForAutoPreview(store, chainId);
 
@@ -220,16 +224,16 @@ describe('Editor close note edit tab with Escape', () => {
     pressEscape(composer);
 
     await vi.waitFor(() => {
-      expect(findEditTab(store, chainId, 'note-2')).toBeNull();
+      const tab = store.getTab(chainId);
+      if (!tab || tab.kind !== 'chain') throw new Error('Coleção não encontrada');
+      expect(tab.composerCollapsed).toBe(true);
     });
 
     expect(findEditTab(store, chainId, 'note-1')).toMatchObject({ preview: false });
-    const tab = store.getTab(chainId);
-    if (!tab || tab.kind !== 'chain') throw new Error('Coleção não encontrada');
-    expect(tab.composerCollapsed).toBe(false);
+    expect(findEditTab(store, chainId, 'note-2')).toMatchObject({ preview: false });
   });
 
-  it('fecha uma aba de novo documento', async () => {
+  it('recolhe o compositor preservando uma aba de novo documento', async () => {
     const { store, host, chainId } = mountWithNotes([first, second]);
     await waitForAutoPreview(store, chainId);
 
@@ -249,16 +253,14 @@ describe('Editor close note edit tab with Escape', () => {
     await vi.waitFor(() => {
       const after = store.getTab(chainId);
       if (!after || after.kind !== 'chain') throw new Error('Coleção não encontrada');
-      expect(after.noteTabs.some((noteTab) => noteTab.id === active?.id)).toBe(false);
+      expect(after.composerCollapsed).toBe(true);
+      expect(after.noteTabs.some((noteTab) => noteTab.id === active?.id)).toBe(true);
     });
 
-    const after = store.getTab(chainId);
-    if (!after || after.kind !== 'chain') throw new Error('Coleção não encontrada');
     expect(findEditTab(store, chainId, 'note-2')).toMatchObject({ preview: false });
-    expect(after.composerCollapsed).toBe(false);
   });
 
-  it('prioriza fechar a sidebar antes da aba de edição', async () => {
+  it('prioriza fechar a sidebar antes de recolher o compositor', async () => {
     const { store, host, chainId } = mountWithNotes([first, second]);
     await waitForAutoPreview(store, chainId);
 
@@ -274,11 +276,14 @@ describe('Editor close note edit tab with Escape', () => {
     pressEscape(document);
 
     await vi.waitFor(() => {
-      expect(findEditTab(store, chainId, 'note-2')).toBeNull();
+      const tab = store.getTab(chainId);
+      if (!tab || tab.kind !== 'chain') throw new Error('Coleção não encontrada');
+      expect(tab.composerCollapsed).toBe(true);
     });
+    expect(findEditTab(store, chainId, 'note-2')).not.toBeNull();
   });
 
-  it('não fecha a aba dirty enquanto o diálogo de confirmação estiver aberto', async () => {
+  it('recolhe o compositor sem abrir diálogo ao pressionar Escape com nota dirty', async () => {
     const { store, chainId } = mountWithNotes([first, second]);
     const composer = await waitForAutoPreview(store, chainId);
 
@@ -292,15 +297,11 @@ describe('Editor close note edit tab with Escape', () => {
     pressEscape(composer);
 
     await vi.waitFor(() => {
-      expect(document.querySelector('.dialog-backdrop')).not.toBeNull();
+      const tab = store.getTab(chainId);
+      if (!tab || tab.kind !== 'chain') throw new Error('Coleção não encontrada');
+      expect(tab.composerCollapsed).toBe(true);
     });
-    expect(findEditTab(store, chainId, 'note-2')).not.toBeNull();
-
-    pressEscape(document);
-
-    await vi.waitFor(() => {
-      expect(document.querySelector('.dialog-backdrop')).toBeNull();
-    });
+    expect(document.querySelector('.dialog-backdrop')).toBeNull();
     expect(findEditTab(store, chainId, 'note-2')).not.toBeNull();
   });
 });

@@ -9,6 +9,7 @@ export interface QuickActionsOptions {
   audioId?: string;
   linkId?: string;
   pasteEnabled?: boolean;
+  variant?: 'fab' | 'composer';
 }
 
 export function renderQuickActions(options: QuickActionsOptions): string {
@@ -23,9 +24,11 @@ export function renderQuickActions(options: QuickActionsOptions): string {
     audioId,
     linkId,
     pasteEnabled = false,
+    variant = 'fab',
   } = options;
 
   const groupIdAttribute = groupId ? ` id="${groupId}"` : '';
+  const variantClass = variant === 'composer' ? ' chain-quick-actions--composer' : '';
   const imageIdAttribute = imageId ? ` id="${imageId}"` : '';
   const audioIdAttribute = audioId ? ` id="${audioId}"` : '';
   const linkIdAttribute = linkId ? ` id="${linkId}"` : '';
@@ -59,7 +62,7 @@ export function renderQuickActions(options: QuickActionsOptions): string {
     `;
 
   return `
-    <div class="chain-quick-actions"${groupIdAttribute} role="group" aria-label="${groupLabel}">
+    <div class="chain-quick-actions${variantClass}"${groupIdAttribute} role="group" aria-label="${groupLabel}">
       <button class="chain-quick-action chain-quick-action--primary" id="${documentId}" type="button"
         aria-label="Documento"${controlsAttribute}${expandedAttribute}>
         <span class="chain-quick-action__icon-wrap">

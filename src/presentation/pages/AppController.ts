@@ -1679,6 +1679,7 @@ export const AppController = {
       composerCollapsed: true,
       preview: options.preview === true,
     });
+    editorStore.setChainComposerCollapsed(tab.id, true);
     appState.set({ view: 'editor', selectedChainId: null, currentChain: null });
     pushNavigation('editor', chainId);
 

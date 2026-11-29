@@ -58,7 +58,7 @@ describe('Chain quick actions', () => {
     const handlers = makeHandlers();
     const view = mountChainDocument(makeTab(), handlers);
     const actions = [...view.element.querySelectorAll<HTMLButtonElement>('.chain-quick-action')];
-    const footer = view.element.querySelector('.chain-document__footer');
+    const footer = view.element.querySelector('.chain-composer__footer');
     const scroll = view.element.querySelector('#chain-document-scroll');
 
     expect(actions).toHaveLength(4);

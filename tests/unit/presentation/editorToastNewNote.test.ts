@@ -53,7 +53,7 @@ describe('Toast de nova nota', () => {
     document.body.innerHTML = '';
   });
 
-  it('oferece "Clique aqui" e só então leva o usuário à nota', async () => {
+  it('revela a nota nova automaticamente e mantém a ação do toast', async () => {
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { readText: vi.fn().mockResolvedValue('Texto colado') },
@@ -77,13 +77,6 @@ describe('Toast de nova nota', () => {
       .find((button) => button.textContent === 'Clique aqui');
     expect(action).toBeDefined();
 
-    const article = host.querySelector<HTMLElement>(
-      '.chain-note[data-note-id="note-pasted"]'
-    );
-    expect(article?.classList.contains('chain-note--new-flash')).toBe(false);
-
-    action?.click();
-
     await vi.waitFor(() => {
       expect(
         host
@@ -91,5 +84,7 @@ describe('Toast de nova nota', () => {
           ?.classList.contains('chain-note--new-flash')
       ).toBe(true);
     });
+
+    action?.click();
   });
 });
