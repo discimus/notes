@@ -532,6 +532,18 @@ export function mountEditorView(
       onCollapseComposer: () => {
         store.setChainComposerCollapsed(tab.id, true);
       },
+      onExpandComposer: () => {
+        const current = store.getTab(tab.id);
+        if (!current || current.kind !== 'chain') return;
+        if (!current.composerCollapsed) {
+          // já expandido: apenas foca
+          focusChainNoteEditor(tab.id);
+          return;
+        }
+        store.setChainComposerCollapsed(tab.id, false);
+        store.ensureChainNoteTab(tab.id);
+        focusChainNoteEditor(tab.id);
+      },
       onSetComposerCollapsed: (collapsed) => {
         store.setChainComposerCollapsed(tab.id, collapsed);
       },

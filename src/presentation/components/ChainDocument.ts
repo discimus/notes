@@ -113,6 +113,7 @@ export interface ChainDocumentHandlers {
   onRenameNote?: (noteTabId: string, fileName: string) => void;
   onNewDocument?: (options?: { fromPreview?: boolean }) => void;
   onCollapseComposer?: () => void;
+  onExpandComposer?: () => void;
   onSetComposerCollapsed?: (collapsed: boolean) => void;
   onImportFiles?: (files: File[]) => void;
   onImportFolderDrop?: (dataTransfer: DataTransfer) => void;
@@ -479,12 +480,12 @@ export function mountChainDocument(
               variant: 'composer',
             })}
             <span id="chain-content-type"></span>
-            <span class="chain-composer__hint">Ctrl+Enter / Ctrl+S</span>
             <button class="btn-icon chain-composer__fullscreen" id="chain-composer-fullscreen" type="button"
               aria-label="Expandir compositor em tela cheia" title="Tela cheia" aria-pressed="false">
               <span class="material-symbols-rounded" aria-hidden="true">open_in_full</span>
             </button>
-            <button class="btn btn-filled chain-composer__save" id="chain-composer-save" type="button">
+            <button class="btn btn-filled chain-composer__save" id="chain-composer-save" type="button"
+              title="Ctrl+S · salvar   Ctrl+Enter · salvar e fechar">
               <span class="material-symbols-rounded" aria-hidden="true">add</span>
               <span id="chain-composer-save-label">Adicionar</span>
             </button>
@@ -548,6 +549,9 @@ export function mountChainDocument(
   const composerShell = root.querySelector<HTMLElement>('#chain-composer')!;
   const composerBody = root.querySelector<HTMLElement>('#chain-composer-body')!;
   const previewHost = root.querySelector<HTMLElement>('#chain-note-preview')!;
+  const fullscreenIcon = fullscreenButton.querySelector<HTMLElement>(
+    '.material-symbols-rounded'
+  )!;
 
   let currentTab = tab;
   let previewNoteId: string | null = null;
@@ -841,7 +845,11 @@ export function mountChainDocument(
     const shouldRestore = composerExpandedBeforePreview === true;
     composerExpandedBeforePreview = null;
     if (shouldRestore) {
-      handlers.onSetComposerCollapsed?.(false);
+      if (handlers.onSetComposerCollapsed) {
+        handlers.onSetComposerCollapsed(false);
+      } else {
+        handlers.onExpandComposer?.();
+      }
     }
   }
 
@@ -1115,6 +1123,7 @@ export function mountChainDocument(
     root.classList.toggle('chain-document--notes-collapsed', collapsed);
     composerShell.classList.toggle('chain-composer--collapsed', collapsed);
     composerShell.classList.toggle('chain-composer--expanded', !collapsed);
+    composerShell.classList.toggle('chain-composer--has-draft', dirty);
     composerShell.classList.toggle(
       'chain-composer--fullscreen',
       composerFullscreen
@@ -1138,14 +1147,9 @@ export function mountChainDocument(
         : 'Expandir compositor em tela cheia'
     );
     fullscreenButton.title = composerFullscreen ? 'Sair da tela cheia' : 'Tela cheia';
-    const fullscreenIcon = fullscreenButton.querySelector<HTMLElement>(
-      '.material-symbols-rounded'
-    );
-    if (fullscreenIcon) {
-      fullscreenIcon.textContent = composerFullscreen
-        ? 'close_fullscreen'
-        : 'open_in_full';
-    }
+    fullscreenIcon.textContent = composerFullscreen
+      ? 'close_fullscreen'
+      : 'open_in_full';
     documentAction.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     unsavedBadge.hidden = !dirty;
     documentAction.setAttribute(
@@ -1533,7 +1537,8 @@ export function mountChainDocument(
     ].join('|');
     const signature = notesSignature;
 
-    const initialEditorMode = handlers.initialEditorMode ?? 'none';
+    const hasDirty = currentTab.noteTabs.some(isChainNoteTabDirty);
+    const initialEditorMode = handlers.initialEditorMode ?? (hasDirty ? 'latest' : 'none');
     const hasPendingDraft = currentTab.noteTabs.some(
       (noteTab) => !noteTab.editingNoteId && noteTab.content.trim().length > 0
     );

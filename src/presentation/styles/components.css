@@ -3043,8 +3043,8 @@
   overscroll-behavior: contain;
 }
 .chain-composer--expanded {
-  height: min(40%, 520px);
-  min-height: 180px;
+  height: min(55%, 520px);
+  min-height: 220px;
 }
 .chain-composer--fullscreen {
   inset: 0;
@@ -3096,8 +3096,8 @@
   justify-content: space-between;
   gap: var(--spacing-2);
   min-width: 0;
-  min-height: 56px;
-  padding: 0 var(--spacing-4);
+  min-height: 52px;
+  padding: 0 var(--spacing-3);
   border-top: 1px solid var(--md-sys-color-outline-variant);
   flex-shrink: 0;
 }
@@ -3111,9 +3111,10 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  padding: var(--spacing-2) 0;
-  border: 0;
-  background: transparent;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface-container-lowest);
   color: var(--md-sys-color-on-surface-variant);
   font-family: inherit;
   font-size: var(--md-sys-typescale-body-large-size);
@@ -3122,17 +3123,26 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: text;
+  transition: border-color var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard),
+              background-color var(--md-sys-motion-duration-short2) var(--md-sys-motion-easing-standard);
 }
 .chain-composer__placeholder:hover {
+  border-color: var(--md-sys-color-outline);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 4%, var(--md-sys-color-surface-container-lowest));
   color: var(--md-sys-color-on-surface);
 }
 .chain-composer__placeholder:focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
-  border-radius: var(--md-sys-shape-corner-small);
+  border-radius: var(--md-sys-shape-corner-medium);
+  border-color: var(--md-sys-color-primary);
 }
 .chain-composer__placeholder[hidden] {
   display: none;
+}
+.chain-composer--has-draft .chain-composer__placeholder {
+  color: var(--md-sys-color-on-surface);
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 40%, var(--md-sys-color-outline-variant));
 }
 .chain-composer__status {
   flex: 1 1 auto;
@@ -3149,11 +3159,6 @@
 }
 .chain-composer__status--dirty {
   color: var(--md-sys-color-tertiary);
-}
-.chain-composer__hint {
-  color: var(--md-sys-color-on-surface-variant);
-  font-size: var(--md-sys-typescale-body-small-size);
-  white-space: nowrap;
 }
 .chain-composer__save {
   min-height: 36px;
