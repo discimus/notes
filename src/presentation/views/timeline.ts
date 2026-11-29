@@ -63,6 +63,84 @@ function markTimelineProgrammaticScroll(container: HTMLElement): void {
   timelineScrollIgnoreUntil.set(container, performance.now() + 120);
 }
 
+function isEditableKeyTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return (
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    target.isContentEditable
+  );
+}
+
+function timelineList(): HTMLElement | null {
+  return document.getElementById('timeline-list');
+}
+
+function openTimelinePreviewAt(noteId: string): void {
+  const list = timelineList();
+  if (list) previewNavigationFocus = { list, noteId };
+  appState.set({ timelinePreviewNoteId: noteId });
+}
+
+async function navigateTimelinePreview(direction: -1 | 1): Promise<void> {
+  const currentId = appState.get().timelinePreviewNoteId;
+  if (currentId === null) return;
+
+  const current = appState.get();
+  const currentIndex = current.timelineEntries.findIndex(
+    (item) => item.note.id === currentId
+  );
+  if (currentIndex < 0) return;
+
+  const adjacent = current.timelineEntries[currentIndex + direction];
+  if (adjacent) {
+    openTimelinePreviewAt(adjacent.note.id);
+    return;
+  }
+
+  if (direction > 0) {
+    if (
+      current.timelineLoadedOffset + current.timelineEntries.length >=
+      current.timelineTotal
+    ) {
+      return;
+    }
+    await AppController.loadMoreTimeline();
+  } else {
+    if (current.timelineLoadedOffset <= 0) return;
+    await AppController.loadPreviousTimeline();
+  }
+
+  const next = appState.get();
+  if (next.timelinePreviewNoteId !== currentId) return;
+  const nextIndex = next.timelineEntries.findIndex(
+    (item) => item.note.id === currentId
+  );
+  if (nextIndex < 0) return;
+  const target = next.timelineEntries[nextIndex + direction];
+  if (target) openTimelinePreviewAt(target.note.id);
+}
+
+function isTimelinePreviewShortcut(event: KeyboardEvent): boolean {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+    return false;
+  }
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return false;
+
+  const state = appState.get();
+  if (state.timelinePreviewNoteId === null) return false;
+  if (state.timelineIsLoadingMore || state.timelineIsLoadingPrevious) {
+    return false;
+  }
+  if (isEditableKeyTarget(event.target)) return false;
+
+  return !document.querySelector(
+    '.dialog-backdrop, .content-type-menu, .period-menu, .timeline-saved-menu:not([hidden])'
+  );
+}
+
 const TIMELINE_VISIBLE_TAGS = 3;
 
 const CONTENT_TYPES: Array<{ value: NoteContentType; label: string }> = [
@@ -874,6 +952,7 @@ export function renderTimelineLayout(state: AppState): HTMLElement {
   });
 
   list.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey) return;
     if (
       event.key !== 'ArrowDown' &&
       event.key !== 'ArrowUp' &&
@@ -903,6 +982,14 @@ export function renderTimelineLayout(state: AppState): HTMLElement {
   });
 
   layout.addEventListener('keydown', (event) => {
+    if (isTimelinePreviewShortcut(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      void navigateTimelinePreview(
+        event.key === 'ArrowUp' ? -1 : 1
+      );
+      return;
+    }
     if (event.key !== 'Escape') return;
     const target = event.target as Element | null;
     if (
@@ -1401,55 +1488,6 @@ function renderTimelinePreview(host: HTMLElement, state: AppState): void {
     (index < entries.length - 1 ||
       (index === entries.length - 1 && loadedEnd < state.timelineTotal));
 
-  const list =
-    host
-      .closest<HTMLElement>('#timeline-layout')
-      ?.querySelector<HTMLElement>('#timeline-list') ?? null;
-
-  const openPreviewAt = (noteId: string): void => {
-    if (list) previewNavigationFocus = { list, noteId };
-    appState.set({ timelinePreviewNoteId: noteId });
-  };
-
-  const navigate = async (direction: -1 | 1): Promise<void> => {
-    const currentId = state.timelinePreviewNoteId;
-    if (currentId === null) return;
-
-    const current = appState.get();
-    const currentIndex = current.timelineEntries.findIndex(
-      (item) => item.note.id === currentId
-    );
-    if (currentIndex < 0) return;
-
-    const adjacent = current.timelineEntries[currentIndex + direction];
-    if (adjacent) {
-      openPreviewAt(adjacent.note.id);
-      return;
-    }
-
-    if (direction > 0) {
-      if (
-        current.timelineLoadedOffset + current.timelineEntries.length >=
-        current.timelineTotal
-      ) {
-        return;
-      }
-      await AppController.loadMoreTimeline();
-    } else {
-      if (current.timelineLoadedOffset <= 0) return;
-      await AppController.loadPreviousTimeline();
-    }
-
-    const next = appState.get();
-    if (next.timelinePreviewNoteId !== currentId) return;
-    const nextIndex = next.timelineEntries.findIndex(
-      (item) => item.note.id === currentId
-    );
-    if (nextIndex < 0) return;
-    const target = next.timelineEntries[nextIndex + direction];
-    if (target) openPreviewAt(target.note.id);
-  };
-
   renderNotePreview(host, entry, {
     query: state.timelineFilters.query,
     accent,
@@ -1473,8 +1511,8 @@ function renderTimelinePreview(host: HTMLElement, state: AppState): void {
       busy: state.timelineIsLoadingMore || state.timelineIsLoadingPrevious,
       currentIndex: state.timelineLoadedOffset + index,
       total: state.timelineTotal,
-      onPrevious: () => navigate(-1),
-      onNext: () => navigate(1),
+      onPrevious: () => navigateTimelinePreview(-1),
+      onNext: () => navigateTimelinePreview(1),
     },
   });
 }

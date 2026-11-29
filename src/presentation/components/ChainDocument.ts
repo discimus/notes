@@ -78,6 +78,17 @@ const PERIOD_HIGHLIGHT_MS = 5000;
 const PERIOD_HIGHLIGHT_FADE_MS = 300;
 const HISTORY_SCROLL_SUPPRESS_MS = 400;
 
+function isEditableKeyTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return (
+    tag === 'INPUT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    target.isContentEditable
+  );
+}
+
 export interface ChainDocumentHandlers {
   initialEditorMode?: 'latest' | 'blank' | 'none';
   onNoteInput: (noteTabId: string, value: string) => void;
@@ -957,6 +968,16 @@ export function mountChainDocument(
     ensureMonthForNote(noteId);
     openPreview(noteId, previewQuery);
     focusPreviewNote(noteId);
+  }
+
+  function navigatePreviewBy(direction: -1 | 1): void {
+    if (previewNoteId === null) return;
+    const index = currentTab.notes.findIndex(
+      (item) => item.id === previewNoteId
+    );
+    if (index < 0) return;
+    const target = currentTab.notes[index + direction];
+    if (target) navigatePreviewTo(target.id);
   }
 
   function closePreview(
@@ -1929,6 +1950,7 @@ export function mountChainDocument(
   scroll.addEventListener('click', onHistoryClick);
 
   const onHistoryKeyDown = (event: KeyboardEvent): void => {
+    if (event.ctrlKey || event.metaKey) return;
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     const target = event.target as Element | null;
     const periodTrigger =
@@ -1949,6 +1971,20 @@ export function mountChainDocument(
     );
 
   const onEditorKeyDown = (event: KeyboardEvent): void => {
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      (event.key === 'ArrowUp' || event.key === 'ArrowDown') &&
+      previewNoteId !== null &&
+      !isEditableKeyTarget(event.target) &&
+      !document.querySelector('.dialog-backdrop, .content-type-menu, .period-menu')
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      navigatePreviewBy(event.key === 'ArrowUp' ? -1 : 1);
+      return;
+    }
     if (event.key !== 'Escape') return;
     if (document.querySelector('.dialog-backdrop, .content-type-menu, .period-menu')) {
       return;

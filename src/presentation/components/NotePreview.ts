@@ -308,6 +308,12 @@ function renderNavigation(navigation: NotePreviewNavigation): HTMLElement {
     const ariaLabel =
       direction === 'previous' ? 'Nota anterior' : 'Próxima nota';
     element.setAttribute('aria-label', ariaLabel);
+    element.setAttribute(
+      'aria-keyshortcuts',
+      direction === 'previous'
+        ? 'Control+ArrowUp Meta+ArrowUp'
+        : 'Control+ArrowDown Meta+ArrowDown'
+    );
     element.title = ariaLabel;
     element.appendChild(icon);
     element.addEventListener('click', () => {
