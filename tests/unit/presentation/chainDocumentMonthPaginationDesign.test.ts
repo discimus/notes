@@ -48,54 +48,50 @@ function makeHandlers() {
   };
 }
 
-describe('ChainDocument - design da paginacao mensal', () => {
+describe('ChainDocument - cabeçalho de mês', () => {
+  let view: ReturnType<typeof mountChainDocument> | null = null;
+
   beforeEach(() => {
     document.body.innerHTML = '';
   });
 
   afterEach(() => {
+    view?.destroy();
+    view = null;
     vi.restoreAllMocks();
     document.body.innerHTML = '';
   });
 
-  it('exibe mes e direcao com icone e rotulo acessivel', () => {
-    const view = mountChainDocument(makeTab(), makeHandlers());
+  it('exibe nome, contagem e abre o menu de período pelo cabeçalho', () => {
+    view = mountChainDocument(makeTab(), makeHandlers());
     document.body.appendChild(view.element);
 
-    const older = view.element.querySelector<HTMLButtonElement>(
-      '[data-history-sentinel="older"] button'
+    const section = view.element.querySelector<HTMLElement>(
+      '[data-month-key="2026-03"]'
     );
-    expect(older?.type).toBe('button');
-    expect(older?.getAttribute('aria-label')).toBe(
-      'Ir para o mês anterior, Fevereiro de 2026'
+    const heading = section?.querySelector<HTMLElement>(
+      '.chain-month-group__heading'
+    );
+    const label = heading?.querySelector<HTMLButtonElement>(
+      '.chain-month-group__label'
+    );
+
+    expect(section).not.toBeNull();
+    expect(heading).not.toBeNull();
+    expect(label?.type).toBe('button');
+    expect(label?.getAttribute('aria-label')).toBe(
+      'Março de 2026 — ir para período'
     );
     expect(
-      older?.querySelector('.chain-history-sentinel__hint')?.textContent
-    ).toBe('Mês anterior');
+      label?.querySelector('.chain-month-group__name')?.textContent
+    ).toBe('Março de 2026');
     expect(
-      older?.querySelector('.chain-history-sentinel__month')?.textContent
-    ).toBe('Fevereiro de 2026');
+      label?.querySelector('.chain-month-group__count')?.textContent
+    ).toBe('1 nota');
 
-    const olderIcon = older?.querySelector(
-      '.chain-history-sentinel__icon'
-    );
-    expect(olderIcon?.textContent).toBe('arrow_back');
-    expect(olderIcon?.getAttribute('aria-hidden')).toBe('true');
-    expect(older?.firstElementChild).toBe(olderIcon);
+    label?.click();
 
-    older?.click();
-
-    const newer = view.element.querySelector<HTMLButtonElement>(
-      '[data-history-sentinel="newer"] button'
-    );
-    expect(newer?.getAttribute('aria-label')).toBe(
-      'Ir para o próximo mês, Março de 2026'
-    );
-    const newerIcon = newer?.querySelector('.chain-history-sentinel__icon');
-    expect(newerIcon?.textContent).toBe('arrow_forward');
-    expect(newerIcon?.getAttribute('aria-hidden')).toBe('true');
-    expect(newer?.lastElementChild).toBe(newerIcon);
-
-    view.destroy();
+    expect(label?.getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('.period-menu')).not.toBeNull();
   });
 });

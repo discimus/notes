@@ -60,50 +60,69 @@ function renderedNoteIds(
   ].map((element) => element.dataset['noteId'] ?? '');
 }
 
-describe('Histórico paginado por mês', () => {
+describe('Histórico contínuo por mês', () => {
+  let view: ReturnType<typeof mountChainDocument> | null = null;
+
   beforeEach(() => {
     document.body.innerHTML = '';
   });
 
   afterEach(() => {
+    view?.destroy();
+    view = null;
     vi.restoreAllMocks();
     document.body.innerHTML = '';
   });
 
-  it('renderiza apenas o mês mais recente e navega entre os meses', () => {
-    const view = mountChainDocument(makeTab(), makeHandlers());
+  it('começa no mês mais recente e carrega meses anteriores pela borda', () => {
+    view = mountChainDocument(makeTab(), makeHandlers());
     document.body.appendChild(view.element);
 
     expect(renderedNoteIds(view)).toEqual(['mar-1', 'mar-2', 'mar-3']);
 
     const older = view.element.querySelector<HTMLButtonElement>(
-      '[data-history-sentinel="older"] button'
+      '[data-history-edge="older"] button'
     );
-    expect(older).not.toBeNull();
-    expect(older?.textContent).toContain('Fevereiro de 2026');
+    expect(older?.textContent).toBe('Carregar meses anteriores');
     expect(
-      view.element.querySelector('[data-history-sentinel="newer"]')
-    ).toBeNull();
+      view.element.querySelector<HTMLElement>('[data-history-edge="newer"]')
+        ?.hidden
+    ).toBe(true);
 
     older?.click();
 
-    expect(renderedNoteIds(view)).toEqual(['feb-1', 'feb-2']);
-    const olderFromFebruary = view.element.querySelector<HTMLButtonElement>(
-      '[data-history-sentinel="older"] button'
-    );
-    expect(olderFromFebruary?.textContent).toContain('Janeiro de 2026');
-
-    olderFromFebruary?.click();
-
-    expect(renderedNoteIds(view)).toEqual(['jan-1', 'jan-2']);
+    expect(renderedNoteIds(view)).toEqual([
+      'feb-1',
+      'feb-2',
+      'mar-1',
+      'mar-2',
+      'mar-3',
+    ]);
     expect(
-      view.element.querySelector('[data-history-sentinel="older"]')
-    ).toBeNull();
+      view.element.querySelectorAll('.chain-month-group')
+    ).toHaveLength(2);
     expect(
-      view.element.querySelector('[data-history-sentinel="newer"] button')
-        ?.textContent
-    ).toContain('Fevereiro de 2026');
+      view.element.querySelector(
+        '[data-month-key="2026-02"] .chain-month-group__name'
+      )?.textContent
+    ).toBe('Fevereiro de 2026');
 
-    view.destroy();
+    view.element
+      .querySelector<HTMLButtonElement>('[data-history-edge="older"] button')
+      ?.click();
+
+    expect(renderedNoteIds(view)).toEqual([
+      'jan-1',
+      'jan-2',
+      'feb-1',
+      'feb-2',
+      'mar-1',
+      'mar-2',
+      'mar-3',
+    ]);
+    expect(
+      view.element.querySelector<HTMLElement>('[data-history-edge="older"]')
+        ?.hidden
+    ).toBe(true);
   });
 });

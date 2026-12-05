@@ -48,78 +48,62 @@ function makeHandlers() {
   };
 }
 
-describe('ChainDocument - linha unica de paginacao mensal', () => {
+function renderedNoteIds(
+  view: ReturnType<typeof mountChainDocument>
+): string[] {
+  return [
+    ...view.element.querySelectorAll<HTMLElement>('.chain-note'),
+  ].map((element) => element.dataset['noteId'] ?? '');
+}
+
+describe('ChainDocument - controles de borda do histórico', () => {
+  let view: ReturnType<typeof mountChainDocument> | null = null;
+
   beforeEach(() => {
     document.body.innerHTML = '';
   });
 
   afterEach(() => {
+    view?.destroy();
+    view = null;
     vi.restoreAllMocks();
     document.body.innerHTML = '';
   });
 
-  it('agrupa anterior e proximo no rodape com rotulos compactos', () => {
-    const view = mountChainDocument(makeTab(), makeHandlers());
+  it('usa text buttons enxutos e carrega meses nos dois sentidos', () => {
+    view = mountChainDocument(makeTab(), makeHandlers());
     document.body.appendChild(view.element);
 
-    const latestPagination = view.element.querySelector<HTMLElement>(
-      '#chain-history > .chain-history-pagination'
+    const olderEdge = view.element.querySelector<HTMLElement>(
+      '[data-history-edge="older"]'
     );
-    expect(latestPagination?.getAttribute('aria-label')).toBe(
-      'Paginação por mês'
+    const newerEdge = view.element.querySelector<HTMLElement>(
+      '[data-history-edge="newer"]'
     );
-    expect(
-      latestPagination?.classList.contains('chain-history-pagination--single')
-    ).toBe(true);
+    expect(olderEdge?.hidden).toBe(false);
+    expect(olderEdge?.querySelector('button')?.textContent).toBe(
+      'Carregar meses anteriores'
+    );
+    expect(newerEdge?.hidden).toBe(true);
+    expect(view.element.querySelector('.chain-history-pagination')).toBeNull();
 
     view.element
-      .querySelector<HTMLButtonElement>(
-        '[data-history-sentinel="older"] button'
-      )
+      .querySelector<HTMLButtonElement>('.chain-month-group__label')
+      ?.click();
+    document
+      .querySelector<HTMLButtonElement>('[data-period-key="2026-01"]')
       ?.click();
 
-    const pagination = view.element.querySelector<HTMLElement>(
-      '#chain-history > .chain-history-pagination'
-    );
-    expect(pagination).not.toBeNull();
+    expect(renderedNoteIds(view)).toEqual(['jan']);
     expect(
-      pagination?.classList.contains('chain-history-pagination--single')
+      view.element.querySelector<HTMLElement>('[data-history-edge="newer"]')
+        ?.hidden
     ).toBe(false);
 
-    const items = [
-      ...(pagination?.querySelectorAll<HTMLElement>(
-        '.chain-history-pagination__item'
-      ) ?? []),
-    ];
-    expect(items.map((item) => item.dataset['historySentinel'])).toEqual([
-      'older',
-      'newer',
-    ]);
+    view.element
+      .querySelector<HTMLButtonElement>('[data-history-edge="newer"] button')
+      ?.click();
 
-    const [olderButton, newerButton] = items.map((item) =>
-      item.querySelector<HTMLButtonElement>('button')
-    );
-    expect(olderButton?.classList.contains('chain-history-sentinel__button--compact')).toBe(
-      true
-    );
-    expect(newerButton?.classList.contains('chain-history-sentinel__button--compact')).toBe(
-      true
-    );
-    expect(olderButton?.querySelector('.chain-history-sentinel__hint')).toBeNull();
-    expect(newerButton?.querySelector('.chain-history-sentinel__hint')).toBeNull();
-    expect(
-      olderButton?.querySelector('.chain-history-sentinel__month')?.textContent
-    ).toBe('Janeiro de 2026');
-    expect(
-      newerButton?.querySelector('.chain-history-sentinel__month')?.textContent
-    ).toBe('Março de 2026');
-    expect(olderButton?.getAttribute('aria-label')).toBe(
-      'Ir para o mês anterior, Janeiro de 2026'
-    );
-    expect(newerButton?.getAttribute('aria-label')).toBe(
-      'Ir para o próximo mês, Março de 2026'
-    );
-
-    view.destroy();
+    expect(renderedNoteIds(view)).toEqual(['jan', 'feb']);
   });
 });

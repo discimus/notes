@@ -21,6 +21,7 @@ import {
   buildNotePeriods,
   groupNotesByDate,
   notePeriodKey,
+  type NoteDateGroup,
   type NotePeriodMonth,
   type NotePeriodYear,
 } from '../app/editorGrouping.js';
@@ -77,6 +78,8 @@ const PERIOD_FLASH_MS = 1200;
 const PERIOD_HIGHLIGHT_MS = 5000;
 const PERIOD_HIGHLIGHT_FADE_MS = 300;
 const HISTORY_SCROLL_SUPPRESS_MS = 400;
+const EDGE_LOAD_DISTANCE_PX = 160;
+const EDGE_LOAD_IGNORE_MS = 400;
 
 function isEditableKeyTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -604,6 +607,12 @@ export function mountChainDocument(
   let activePeriodKey: string | null = null;
   let currentMonthKey: string | null = null;
   let monthPageExplicit = false;
+  let renderedMonthStart = -1;
+  let renderedMonthEnd = -1;
+  let renderedFlatMonths: NotePeriodMonth[] = [];
+  let renderedEditingNoteIds = new Set<string>();
+  let renderedActiveEditNoteId: string | null = null;
+  let ignoreEdgeLoadUntil = 0;
   let pendingScrollTop: number | null = null;
   let pendingScrollToBottom = false;
   const flashTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -730,17 +739,16 @@ export function mountChainDocument(
     target.focus({ preventScroll: true });
     if (!scrollToNote) return;
 
-    const group = target.closest('.chain-date-group');
-    const heading = group?.querySelector<HTMLElement>(
-      '.chain-date-group__heading'
-    );
+    const monthHeading = target
+      .closest('.chain-month-group')
+      ?.querySelector<HTMLElement>('.chain-month-group__heading');
     const listRect = scroll.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
     const top =
       scroll.scrollTop +
       targetRect.top -
       listRect.top -
-      (heading?.offsetHeight ?? 0) -
+      (monthHeading?.offsetHeight ?? 0) -
       8;
     const maxTop = Math.max(0, scroll.scrollHeight - scroll.clientHeight);
     scroll.scrollTop = Math.min(Math.max(0, top), maxTop);
@@ -768,12 +776,7 @@ export function mountChainDocument(
   const periodMenu = mountPeriodMenu({
     onSelect: (month) => {
       activePeriodKey = month.key;
-      currentMonthKey = month.key;
-      monthPageExplicit = true;
-      pendingScrollTop = 0;
-      pendingScrollToBottom = false;
-      suppressCompactDuringHistoryChange();
-      renderNotes();
+      jumpToMonth(month);
       syncPeriodSelection(month.noteIds);
       flashPeriodNotes(month.noteIds);
       schedulePeriodFocus(month.noteIds);
@@ -1449,19 +1452,22 @@ export function mountChainDocument(
     return latest;
   };
 
-  const goToMonthPage = (
-    month: NotePeriodMonth,
-    direction: 'older' | 'newer'
-  ): void => {
+  const jumpToMonth = (month: NotePeriodMonth): void => {
     currentMonthKey = month.key;
     monthPageExplicit = true;
-    pendingScrollToBottom = direction === 'newer';
-    pendingScrollTop = direction === 'newer' ? null : 0;
+    const index = renderedFlatMonths.findIndex((item) => item.key === month.key);
+    if (index >= 0) {
+      renderedMonthStart = index;
+      renderedMonthEnd = index;
+    }
+    pendingScrollTop = 0;
+    pendingScrollToBottom = false;
     cancelCompact();
     cancelExpand();
     upwardDistance = 0;
     setActionsCompact(false);
     suppressCompactDuringHistoryChange();
+    ignoreEdgeLoadUntil = Date.now() + EDGE_LOAD_IGNORE_MS;
     renderNotes();
   };
 
@@ -1477,11 +1483,20 @@ export function mountChainDocument(
     const key = noteMonthKey(note);
     if (key === null) return false;
 
+    const flatMonths = buildNotePeriods(currentTab.notes, 'asc').flatMap(
+      (year) => year.months
+    );
+    const monthIndex = flatMonths.findIndex((month) => month.key === key);
+    if (monthIndex >= 0) {
+      renderedMonthStart = monthIndex;
+      renderedMonthEnd = monthIndex;
+    }
     currentMonthKey = key;
     monthPageExplicit = true;
     pendingScrollTop = 0;
     pendingScrollToBottom = false;
     suppressCompactDuringHistoryChange();
+    ignoreEdgeLoadUntil = Date.now() + EDGE_LOAD_IGNORE_MS;
     renderNotes();
     lastScrollTop = scroll.scrollTop;
     return Boolean(
@@ -1491,87 +1506,254 @@ export function mountChainDocument(
     );
   }
 
-  const renderMonthButton = (
-    month: NotePeriodMonth,
-    direction: 'older' | 'newer',
-    compact = false
-  ): HTMLButtonElement => {
-    const button = el(
-      'button',
-      `chain-history-sentinel__button${
-        compact ? ' chain-history-sentinel__button--compact' : ''
-      }`
-    );
-    button.type = 'button';
-
-    const icon = el('span', 'material-symbols-rounded chain-history-sentinel__icon');
-    icon.setAttribute('aria-hidden', 'true');
-    icon.textContent = direction === 'older' ? 'arrow_back' : 'arrow_forward';
-
-    const text = el('span', 'chain-history-sentinel__text');
-    if (!compact) {
-      const hint = el('span', 'chain-history-sentinel__hint');
-      hint.textContent = direction === 'older' ? 'Mês anterior' : 'Próximo mês';
-      text.appendChild(hint);
-    }
-
-    const monthLabel = el('span', 'chain-history-sentinel__month');
-    const label = `${month.monthLabel} de ${month.year}`;
-    monthLabel.textContent = label;
-    text.appendChild(monthLabel);
-
-    button.append(...(direction === 'older' ? [icon, text] : [text, icon]));
-    button.setAttribute(
-      'aria-label',
-      direction === 'older'
-        ? `Ir para o mês anterior, ${label}`
-        : `Ir para o próximo mês, ${label}`
-    );
-    button.addEventListener('click', () => goToMonthPage(month, direction));
-    return button;
-  };
-
-  const renderMonthNav = (
-    month: NotePeriodMonth,
-    direction: 'older' | 'newer'
+  const renderDateGroup = (
+    group: NoteDateGroup,
+    editingNoteIds: Set<string>,
+    activeEditNoteId: string | null
   ): HTMLElement => {
-    const wrapper = el(
-      'div',
-      `chain-history-sentinel chain-history-sentinel--${direction}`
-    );
-    wrapper.dataset['historySentinel'] = direction;
-    wrapper.appendChild(renderMonthButton(month, direction));
-    return wrapper;
-  };
+    const section = el('section', 'chain-date-group');
+    section.setAttribute('aria-label', group.fullLabel);
 
-  const renderMonthPagination = (
-    previousMonth: NotePeriodMonth | null,
-    nextMonth: NotePeriodMonth | null
-  ): HTMLElement => {
-    const pagination = el('nav', 'chain-history-pagination');
-    pagination.setAttribute('aria-label', 'Paginação por mês');
+    const heading = el('h3', 'chain-date-group__heading');
+    const headingButton = el('button', 'chain-date-group__label');
+    headingButton.type = 'button';
+    headingButton.setAttribute('aria-haspopup', 'menu');
+    headingButton.setAttribute('aria-expanded', 'false');
+    headingButton.setAttribute('aria-label', `${group.label} — ir para período`);
+    headingButton.title = `${group.fullLabel} — ir para período`;
+    headingButton.textContent = group.label;
+    heading.appendChild(headingButton);
+    section.appendChild(heading);
 
-    const appendItem = (
-      month: NotePeriodMonth,
-      direction: 'older' | 'newer'
-    ): void => {
-      const item = el(
-        'div',
-        `chain-history-pagination__item chain-history-pagination__item--${direction}`
+    group.notes.forEach((note) => {
+      section.appendChild(
+        renderNote(
+          note,
+          editingNoteIds.has(note.id),
+          note.id === activeEditNoteId,
+          {
+            onPreview: openPreview,
+            onEdit: requestEdit,
+            ...(handlers.onAddNoteImages
+              ? { onAddImages: handlers.onAddNoteImages }
+              : {}),
+            ...(handlers.onSaveNoteAudio
+              ? {
+                  onToggleAudio: (noteId: string) => {
+                    audioRecorder.toggle(
+                      noteAudioKey(noteId),
+                      (recorded) =>
+                        handlers.onSaveNoteAudio!(noteId, recorded)
+                    );
+                  },
+                }
+              : {}),
+            ...(handlers.onMoveNote
+              ? {
+                  onMove: (noteId: string) => {
+                    void handlers.onMoveNote?.(noteId);
+                  },
+                }
+              : {}),
+            ...(handlers.onDeleteNote
+              ? { onDelete: handlers.onDeleteNote }
+              : {}),
+            ...(handlers.onDeleteNoteAttachment
+              ? { onDeleteAttachment: handlers.onDeleteNoteAttachment }
+              : {}),
+            showTags: Boolean(
+              handlers.onAddNoteTag || handlers.onRemoveNoteTag
+            ),
+          }
+        )
       );
-      item.dataset['historySentinel'] = direction;
-      item.appendChild(renderMonthButton(month, direction, true));
-      pagination.appendChild(item);
-    };
+    });
 
-    if (previousMonth) appendItem(previousMonth, 'older');
-    if (nextMonth) appendItem(nextMonth, 'newer');
+    return section;
+  };
 
-    if (!previousMonth || !nextMonth) {
-      pagination.classList.add('chain-history-pagination--single');
+  const renderMonthSection = (
+    month: NotePeriodMonth,
+    editingNoteIds: Set<string>,
+    activeEditNoteId: string | null
+  ): HTMLElement => {
+    const section = el('section', 'chain-month-group');
+    section.dataset['monthKey'] = month.key;
+
+    const heading = el('h2', 'chain-month-group__heading');
+    const button = el('button', 'chain-month-group__label');
+    button.type = 'button';
+    button.setAttribute('aria-haspopup', 'menu');
+    button.setAttribute('aria-expanded', 'false');
+    const label = `${month.monthLabel} de ${month.year}`;
+    button.setAttribute('aria-label', `${label} — ir para período`);
+    button.title = `${label} — ir para período`;
+
+    const name = el('span', 'chain-month-group__name');
+    name.textContent = label;
+    const countLabel = el('span', 'chain-month-group__count');
+    countLabel.textContent = `${month.count} ${
+      month.count === 1 ? 'nota' : 'notas'
+    }`;
+    button.append(name, countLabel);
+    heading.appendChild(button);
+    section.appendChild(heading);
+
+    const monthNotes = currentTab.notes.filter(
+      (note) => noteMonthKey(note) === month.key
+    );
+    groupNotesByDate(monthNotes).forEach((group) => {
+      section.appendChild(
+        renderDateGroup(group, editingNoteIds, activeEditNoteId)
+      );
+    });
+
+    return section;
+  };
+
+  const updateEdgeControls = (): void => {
+    const older = history.querySelector<HTMLElement>(
+      '[data-history-edge="older"]'
+    );
+    if (older) older.hidden = renderedMonthStart <= 0;
+    const newer = history.querySelector<HTMLElement>(
+      '[data-history-edge="newer"]'
+    );
+    if (newer) {
+      newer.hidden =
+        renderedMonthEnd < 0 ||
+        renderedMonthEnd >= renderedFlatMonths.length - 1;
     }
+  };
 
-    return pagination;
+  const revealMonthSection = (month: NotePeriodMonth): void => {
+    const section = history.querySelector<HTMLElement>(
+      `.chain-month-group[data-month-key="${month.key}"]`
+    );
+    if (!section) return;
+    const scrollRect = scroll.getBoundingClientRect();
+    const sectionRect = section.getBoundingClientRect();
+    scroll.scrollTop += sectionRect.top - scrollRect.top;
+  };
+
+  const loadOlderMonth = (
+    options: { reveal?: boolean } = {}
+  ): void => {
+    if (renderedMonthStart <= 0) return;
+    const month = renderedFlatMonths[renderedMonthStart - 1];
+    if (!month) return;
+
+    const previousHeight = scroll.scrollHeight;
+    const previousTop = scroll.scrollTop;
+    const section = renderMonthSection(
+      month,
+      renderedEditingNoteIds,
+      renderedActiveEditNoteId
+    );
+    const firstMonth = history.querySelector<HTMLElement>('.chain-month-group');
+    if (firstMonth) history.insertBefore(section, firstMonth);
+    else history.appendChild(section);
+
+    renderedMonthStart -= 1;
+    monthPageExplicit = true;
+    updateEdgeControls();
+    mountNoteTagEditors();
+    const active = renderedFlatMonths.find(
+      (item) => item.key === activePeriodKey
+    );
+    syncPeriodSelection(active?.noteIds ?? []);
+    suppressCompactDuringHistoryChange();
+    ignoreEdgeLoadUntil = Date.now() + EDGE_LOAD_IGNORE_MS;
+    scroll.scrollTop = previousTop + (scroll.scrollHeight - previousHeight);
+    if (options.reveal) {
+      revealMonthSection(month);
+      section
+        .querySelector<HTMLButtonElement>('.chain-month-group__label')
+        ?.focus({ preventScroll: true });
+    }
+  };
+
+  const loadNewerMonth = (
+    options: { reveal?: boolean } = {}
+  ): void => {
+    if (renderedMonthEnd < 0) return;
+    if (renderedMonthEnd >= renderedFlatMonths.length - 1) return;
+    const month = renderedFlatMonths[renderedMonthEnd + 1];
+    if (!month) return;
+
+    const section = renderMonthSection(
+      month,
+      renderedEditingNoteIds,
+      renderedActiveEditNoteId
+    );
+    const newerEdge = history.querySelector<HTMLElement>(
+      '[data-history-edge="newer"]'
+    );
+    if (newerEdge) history.insertBefore(section, newerEdge);
+    else history.appendChild(section);
+
+    renderedMonthEnd += 1;
+    monthPageExplicit = true;
+    updateEdgeControls();
+    mountNoteTagEditors();
+    const active = renderedFlatMonths.find(
+      (item) => item.key === activePeriodKey
+    );
+    syncPeriodSelection(active?.noteIds ?? []);
+    suppressCompactDuringHistoryChange();
+    ignoreEdgeLoadUntil = Date.now() + EDGE_LOAD_IGNORE_MS;
+    if (options.reveal) {
+      revealMonthSection(month);
+      section
+        .querySelector<HTMLButtonElement>('.chain-month-group__label')
+        ?.focus({ preventScroll: true });
+    }
+  };
+
+  const maybeLoadEdgeMonths = (): void => {
+    if (Date.now() < ignoreEdgeLoadUntil) return;
+    if (currentTab.status !== 'loaded') return;
+    if (scroll.clientHeight <= 0) return;
+    if (renderedFlatMonths.length === 0) return;
+
+    const nearTop = scroll.scrollTop <= EDGE_LOAD_DISTANCE_PX;
+    const nearBottom =
+      scroll.scrollTop + scroll.clientHeight >=
+      scroll.scrollHeight - EDGE_LOAD_DISTANCE_PX;
+
+    if (nearTop && renderedMonthStart > 0) {
+      loadOlderMonth();
+      return;
+    }
+    if (nearBottom && renderedMonthEnd < renderedFlatMonths.length - 1) {
+      loadNewerMonth();
+    }
+  };
+
+  const renderMonthEdge = (
+    direction: 'older' | 'newer',
+    enabled: boolean
+  ): HTMLElement => {
+    const edge = el(
+      'div',
+      `chain-history-edge chain-history-edge--${direction}`
+    );
+    edge.dataset['historyEdge'] = direction;
+    edge.hidden = !enabled;
+
+    const button = el('button', 'btn btn-text chain-history-edge__button');
+    button.type = 'button';
+    button.textContent =
+      direction === 'older'
+        ? 'Carregar meses anteriores'
+        : 'Carregar meses seguintes';
+    button.addEventListener('click', () => {
+      if (direction === 'older') loadOlderMonth({ reveal: true });
+      else loadNewerMonth({ reveal: true });
+    });
+    edge.appendChild(button);
+
+    return edge;
   };
 
   const renderNotes = (): void => {
@@ -1584,30 +1766,57 @@ export function mountChainDocument(
       currentTab.noteTabs.find((noteTab) => noteTab.id === currentTab.activeNoteTabId)
         ?.editingNoteId ?? null;
     const periods = buildNotePeriods(currentTab.notes, 'asc');
-    const pageMonth = resolvePageMonth(periods);
-    const activeMonth = findPeriodMonth(periods, activePeriodKey);
-    periodMenu.update(periods, activePeriodKey, pageMonth?.key ?? null);
-
-    const pageNoteIds = new Set(pageMonth?.noteIds ?? []);
-    const windowNotes = pageMonth
-      ? currentTab.notes.filter((note) => pageNoteIds.has(note.id))
-      : currentTab.notes;
-    const noteGroups = groupNotesByDate(windowNotes);
-
     const flatMonths = periods.flatMap((year) => year.months);
+    renderedFlatMonths = flatMonths;
+
+    const pageMonth = resolvePageMonth(periods);
     const pageMonthIndex = pageMonth
       ? flatMonths.findIndex((month) => month.key === pageMonth.key)
       : -1;
-    const previousMonth =
-      pageMonthIndex > 0 ? flatMonths[pageMonthIndex - 1] ?? null : null;
-    const nextMonth =
-      pageMonthIndex >= 0 && pageMonthIndex < flatMonths.length - 1
-        ? flatMonths[pageMonthIndex + 1] ?? null
-        : null;
+
+    if (flatMonths.length === 0) {
+      renderedMonthStart = -1;
+      renderedMonthEnd = -1;
+    } else {
+      const invalidWindow =
+        renderedMonthStart < 0 ||
+        renderedMonthEnd < 0 ||
+        renderedMonthStart > renderedMonthEnd ||
+        renderedMonthStart >= flatMonths.length ||
+        renderedMonthEnd >= flatMonths.length;
+      if (invalidWindow) {
+        const target =
+          pageMonthIndex >= 0 ? pageMonthIndex : flatMonths.length - 1;
+        renderedMonthStart = target;
+        renderedMonthEnd = target;
+      }
+    }
+
+    const windowMonths =
+      renderedMonthStart >= 0
+        ? flatMonths.slice(renderedMonthStart, renderedMonthEnd + 1)
+        : [];
+    const windowMonthKeys = new Set(windowMonths.map((month) => month.key));
+    const windowNotes = currentTab.notes.filter((note) => {
+      const key = noteMonthKey(note);
+      return key !== null && windowMonthKeys.has(key);
+    });
+
+    const activeMonth = findPeriodMonth(periods, activePeriodKey);
+    periodMenu.update(
+      periods,
+      activePeriodKey,
+      renderedMonthStart === renderedMonthEnd
+        ? pageMonth?.key ?? null
+        : null
+    );
+
+    renderedEditingNoteIds = editingNoteIds;
+    renderedActiveEditNoteId = activeEditNoteId;
 
     const notesSignature = [
       currentTab.notes.length,
-      pageMonth?.key ?? '',
+      windowMonths.map((month) => month.key).join(','),
       ...windowNotes.map(
         (note) =>
           `${note.id}:${note.updatedAt}:${(note.attachments ?? [])
@@ -1647,7 +1856,8 @@ export function mountChainDocument(
         initialEditorMode === 'latest' &&
         currentTab.notes.length > 0
       ) {
-        const lastGroup = noteGroups[noteGroups.length - 1];
+        const latestGroups = groupNotesByDate(currentTab.notes);
+        const lastGroup = latestGroups[latestGroups.length - 1];
         const latestNote = lastGroup?.notes[lastGroup.notes.length - 1];
         if (latestNote) {
           autoEditFrame = requestAnimationFrame(() => {
@@ -1716,75 +1926,18 @@ export function mountChainDocument(
         )
       );
     } else {
-      if (previousMonth) {
-        history.appendChild(renderMonthNav(previousMonth, 'older'));
-      }
-
-      noteGroups.forEach((group) => {
-        const section = el('section', 'chain-date-group');
-        section.setAttribute('aria-label', group.fullLabel);
-
-        const heading = el('h3', 'chain-date-group__heading');
-        const headingButton = el('button', 'chain-date-group__label');
-        headingButton.type = 'button';
-        headingButton.setAttribute('aria-haspopup', 'menu');
-        headingButton.setAttribute('aria-expanded', 'false');
-        headingButton.setAttribute('aria-label', `${group.label} — ir para período`);
-        headingButton.title = `${group.fullLabel} — ir para período`;
-        headingButton.textContent = group.label;
-        heading.appendChild(headingButton);
-        section.appendChild(heading);
-
-        group.notes.forEach((note) => {
-          section.appendChild(
-            renderNote(
-              note,
-              editingNoteIds.has(note.id),
-              note.id === activeEditNoteId,
-              {
-                onPreview: openPreview,
-                onEdit: requestEdit,
-                ...(handlers.onAddNoteImages
-                  ? { onAddImages: handlers.onAddNoteImages }
-                  : {}),
-                ...(handlers.onSaveNoteAudio
-                  ? {
-                      onToggleAudio: (noteId: string) => {
-                        audioRecorder.toggle(
-                          noteAudioKey(noteId),
-                          (recorded) =>
-                            handlers.onSaveNoteAudio!(noteId, recorded)
-                        );
-                      },
-                    }
-                  : {}),
-                ...(handlers.onMoveNote
-                  ? {
-                      onMove: (noteId: string) => {
-                        void handlers.onMoveNote?.(noteId);
-                      },
-                    }
-                  : {}),
-                ...(handlers.onDeleteNote
-                  ? { onDelete: handlers.onDeleteNote }
-                  : {}),
-                ...(handlers.onDeleteNoteAttachment
-                  ? { onDeleteAttachment: handlers.onDeleteNoteAttachment }
-                  : {}),
-                showTags: Boolean(
-                  handlers.onAddNoteTag || handlers.onRemoveNoteTag
-                ),
-              }
-            )
-          );
-        });
-
-        history.appendChild(section);
+      history.appendChild(renderMonthEdge('older', renderedMonthStart > 0));
+      windowMonths.forEach((month) => {
+        history.appendChild(
+          renderMonthSection(month, editingNoteIds, activeEditNoteId)
+        );
       });
-
-      if (previousMonth || nextMonth) {
-        history.appendChild(renderMonthPagination(previousMonth, nextMonth));
-      }
+      history.appendChild(
+        renderMonthEdge(
+          'newer',
+          renderedMonthEnd >= 0 && renderedMonthEnd < flatMonths.length - 1
+        )
+      );
     }
 
     mountNoteTagEditors();
@@ -1961,8 +2114,9 @@ export function mountChainDocument(
   const onHistoryClick = (event: MouseEvent): void => {
     const target = event.target as Element | null;
     if (!target) return;
-    const periodTrigger =
-      target.closest<HTMLButtonElement>('.chain-date-group__label');
+    const periodTrigger = target.closest<HTMLButtonElement>(
+      '.chain-date-group__label, .chain-month-group__label'
+    );
     if (periodTrigger) {
       periodMenu.open(periodTrigger);
       return;
@@ -2371,11 +2525,10 @@ export function mountChainDocument(
   function scrollPreviewNoteIntoView(target: HTMLElement): void {
     const scrollRect = scroll.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
-    const group = target.closest('.chain-date-group');
-    const heading = group?.querySelector<HTMLElement>(
-      '.chain-date-group__heading'
-    );
-    const topMargin = (heading?.offsetHeight ?? 0) + 16;
+    const monthHeading = target
+      .closest('.chain-month-group')
+      ?.querySelector<HTMLElement>('.chain-month-group__heading');
+    const topMargin = (monthHeading?.offsetHeight ?? 0) + 16;
     const targetTop = scroll.scrollTop + targetRect.top - scrollRect.top;
     const targetBottom = targetTop + targetRect.height;
     const viewTop = scroll.scrollTop;
@@ -2418,6 +2571,7 @@ export function mountChainDocument(
     compactFrame = requestAnimationFrame(() => {
       compactFrame = null;
       syncHeaderElevation();
+      maybeLoadEdgeMonths();
 
       if (Date.now() < ignoreCompactUntil) {
         lastScrollTop = scroll.scrollTop;
@@ -2496,10 +2650,15 @@ export function mountChainDocument(
       activePeriodKey = null;
       currentMonthKey = null;
       monthPageExplicit = false;
+      renderedMonthStart = -1;
+      renderedMonthEnd = -1;
+      renderedFlatMonths = [];
       periodStatus.textContent = '';
       if (selectionMode) setSelectionMode(false);
-    } else if (notesChanged && !monthPageExplicit) {
-      currentMonthKey = null;
+    } else if (notesChanged) {
+      if (!monthPageExplicit) currentMonthKey = null;
+      renderedMonthStart = -1;
+      renderedMonthEnd = -1;
     }
     currentTab = tabValue;
     root.setAttribute('aria-label', `Coleção ${tabValue.title}`);
@@ -2645,6 +2804,7 @@ export function mountChainDocument(
     if (searchTargetNoteId) scrollToSearchTarget(searchTargetNoteId);
     else if (tab.status === 'loaded') scrollToBottom();
     syncComposerInset();
+    maybeLoadEdgeMonths();
   });
 
   return {

@@ -89,8 +89,8 @@ describe('ChainDocument — alinhamento ao topo da área útil', () => {
       '[data-note-id="feb"]'
     )!;
     const heading = target
-      .closest('.chain-date-group')
-      ?.querySelector<HTMLElement>('.chain-date-group__heading')!;
+      .closest('.chain-month-group')
+      ?.querySelector<HTMLElement>('.chain-month-group__heading')!;
 
     scroll.scrollTop = 0;
     Object.defineProperty(scroll, 'clientHeight', {

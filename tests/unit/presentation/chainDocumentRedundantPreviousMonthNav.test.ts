@@ -48,55 +48,41 @@ function makeHandlers() {
   };
 }
 
-function renderedNoteIds(
-  view: ReturnType<typeof mountChainDocument>
-): string[] {
-  return [
-    ...view.element.querySelectorAll<HTMLElement>('.chain-note'),
-  ].map((element) => element.dataset['noteId'] ?? '');
-}
+describe('ChainDocument - sem navegação mensal duplicada', () => {
+  let view: ReturnType<typeof mountChainDocument> | null = null;
 
-describe('ChainDocument - link redundante para o mes anterior', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
   });
 
   afterEach(() => {
+    view?.destroy();
+    view = null;
     vi.restoreAllMocks();
     document.body.innerHTML = '';
   });
 
-  it('repete o link do mes anterior ao fim da listagem e permite navegar', () => {
-    const view = mountChainDocument(makeTab(), makeHandlers());
+  it('mantém um único controle por borda e remove a paginação antiga', () => {
+    view = mountChainDocument(makeTab(), makeHandlers());
     document.body.appendChild(view.element);
 
-    const olderLinks = view.element.querySelectorAll<HTMLButtonElement>(
-      '[data-history-sentinel="older"] button'
-    );
-    expect(olderLinks).toHaveLength(2);
-    expect(olderLinks[0]?.textContent).toContain('Fevereiro de 2026');
-    expect(olderLinks[1]?.textContent).toContain('Fevereiro de 2026');
-
-    const history = view.element.querySelector<HTMLElement>('#chain-history');
-    const pagination = history?.lastElementChild;
-    expect(pagination?.classList.contains('chain-history-pagination')).toBe(true);
     expect(
-      pagination?.classList.contains('chain-history-pagination--single')
-    ).toBe(true);
+      view.element.querySelectorAll('[data-history-edge="older"]')
+    ).toHaveLength(1);
     expect(
-      pagination?.querySelector('[data-history-sentinel="older"] button')
-    ).not.toBeNull();
+      view.element.querySelectorAll('[data-history-edge="newer"]')
+    ).toHaveLength(1);
+    expect(view.element.querySelector('.chain-history-pagination')).toBeNull();
+    expect(view.element.querySelector('.chain-history-sentinel')).toBeNull();
+    expect(view.element.textContent).not.toContain('Mês anterior');
 
-    olderLinks[1]?.click();
+    view.element
+      .querySelector<HTMLButtonElement>('[data-history-edge="older"] button')
+      ?.click();
 
-    expect(renderedNoteIds(view)).toEqual(['feb']);
-    const linksFromFebruary = view.element.querySelectorAll<HTMLButtonElement>(
-      '[data-history-sentinel="older"] button'
-    );
-    expect(linksFromFebruary).toHaveLength(2);
-    expect(linksFromFebruary[0]?.textContent).toContain('Janeiro de 2026');
-    expect(linksFromFebruary[1]?.textContent).toContain('Janeiro de 2026');
-
-    view.destroy();
+    expect(
+      view.element.querySelectorAll('[data-history-edge="older"]')
+    ).toHaveLength(1);
+    expect(view.element.querySelector('.chain-history-pagination')).toBeNull();
   });
 });
