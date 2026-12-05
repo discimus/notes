@@ -2580,137 +2580,184 @@
   outline-offset: 2px;
 }
 .chain-note {
-  padding: var(--spacing-2) 0 var(--spacing-6);
+  position: relative;
+  isolation: isolate;
+  padding: var(--spacing-2) var(--spacing-3) var(--spacing-6);
+  margin-inline: calc(var(--spacing-3) * -1);
+  border-radius: var(--md-sys-shape-corner-medium);
   content-visibility: auto;
   contain-intrinsic-size: auto 140px;
+  transition: border-color var(--md-sys-motion-duration-short3)
+    var(--md-sys-motion-easing-standard);
 }
 .chain-note:focus {
   outline: none;
 }
-.chain-note--period-selected .chain-note__body,
-.chain-note--period-flash .chain-note__body,
-.chain-note--search-flash .chain-note__body,
-.chain-note--new-flash .chain-note__body,
-.chain-note--preview-focus .chain-note__body {
-  position: relative;
-  isolation: isolate;
-}
-.chain-note--period-selected .chain-note__body::before {
+.chain-note::before {
   content: '';
   position: absolute;
-  inset: -4px -8px;
+  inset: 0;
   z-index: -1;
-  border-radius:
-    calc(
-      var(--chain-note-body-radius, var(--md-sys-shape-corner-small)) +
-        var(--spacing-2)
-    )
-    /
-    calc(
-      var(--chain-note-body-radius, var(--md-sys-shape-corner-small)) +
-        var(--spacing-1)
-    );
-  background-color: color-mix(
-    in srgb,
-    var(--md-sys-color-primary-container) 40%,
-    transparent
-  );
+  border-radius: inherit;
+  background-color: transparent;
+  transition: background-color var(--md-sys-motion-duration-medium1)
+    var(--md-sys-motion-easing-standard);
   pointer-events: none;
 }
-.chain-note--period-selected-expiring .chain-note__body::before {
+.chain-note::after {
+  content: '';
+  position: absolute;
+  inset-block: var(--spacing-2);
+  inset-inline-start: 0;
+  width: 4px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-primary);
+  opacity: 0;
+  transform: scaleY(0.65);
+  transform-origin: center;
+  transition:
+    opacity var(--md-sys-motion-duration-short4)
+      var(--md-sys-motion-easing-standard),
+    transform var(--md-sys-motion-duration-short4)
+      var(--md-sys-motion-easing-emphasized);
+  pointer-events: none;
+}
+/* Destaque persistente: fundo neutro + barra lateral discreta */
+.chain-note--period-selected::before,
+.chain-note--marked::before {
+  background-color: var(--md-sys-color-surface-container-low);
+}
+.chain-note--period-selected::after,
+.chain-note--marked::after {
+  opacity: 0.45;
+  transform: scaleY(1);
+}
+/* Nota ativa (em edição ou em prévia): um passo acima no tom neutro */
+.chain-note--selected::before,
+.chain-note--previewing::before {
+  background-color: var(--md-sys-color-surface-container);
+}
+.chain-note--selected::after,
+.chain-note--previewing::after {
+  opacity: 1;
+  transform: scaleY(1);
+}
+/* Blocos de código precisam de contraste sobre o card realçado */
+.chain-note:is(
+    .chain-note--selected,
+    .chain-note--previewing,
+    .chain-note--period-selected,
+    .chain-note--marked
+  )
+  .chain-note__body--code,
+.chain-note:is(
+    .chain-note--selected,
+    .chain-note--previewing,
+    .chain-note--period-selected,
+    .chain-note--marked
+  )
+  .chain-note__body--verbatim {
+  background-color: var(--md-sys-color-surface-container-high);
+}
+/* Flash transitório: pulso no card e barra, sem tingir o texto */
+.chain-note:is(
+    .chain-note--period-flash,
+    .chain-note--search-flash,
+    .chain-note--new-flash,
+    .chain-note--preview-focus
+  ):not(
+    .chain-note--selected,
+    .chain-note--previewing,
+    .chain-note--period-selected,
+    .chain-note--marked
+  )::before {
+  animation: chain-note-flash-surface 1.1s
+    var(--md-sys-motion-easing-emphasized) forwards;
+}
+.chain-note:is(
+    .chain-note--period-flash,
+    .chain-note--search-flash,
+    .chain-note--new-flash,
+    .chain-note--preview-focus
+  )::after {
+  animation: chain-note-flash-bar 1.1s var(--md-sys-motion-easing-emphasized)
+    forwards;
+}
+@keyframes chain-note-flash-surface {
+  0%,
+  45% {
+    background-color: color-mix(
+      in srgb,
+      var(--md-sys-color-primary-container) 42%,
+      transparent
+    );
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+@keyframes chain-note-flash-bar {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.35);
+  }
+  30%,
+  85% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(1);
+  }
+}
+/* Expiração do destaque de período (notas ativas mantêm o realce) */
+.chain-note--period-selected-expiring:not(.chain-note--selected):not(
+    .chain-note--previewing
+  )::before {
   animation: chain-note-period-fade-out var(--md-sys-motion-duration-medium2)
-    ease-out forwards;
+    var(--md-sys-motion-easing-standard) forwards;
+}
+.chain-note--period-selected-expiring:not(.chain-note--selected):not(
+    .chain-note--previewing
+  )::after {
+  animation: chain-note-bar-fade-out var(--md-sys-motion-duration-medium2)
+    var(--md-sys-motion-easing-standard) forwards;
 }
 @keyframes chain-note-period-fade-out {
   from {
-    background-color: color-mix(
-      in srgb,
-      var(--md-sys-color-primary-container) 40%,
-      transparent
-    );
+    background-color: var(--md-sys-color-surface-container-low);
   }
   to {
     background-color: transparent;
   }
 }
-.chain-note--period-flash .chain-note__body::after,
-.chain-note--search-flash .chain-note__body::after,
-.chain-note--new-flash .chain-note__body::after {
-  content: '';
-  position: absolute;
-  inset: -4px -8px;
-  z-index: -1;
-  border-radius:
-    calc(
-      var(--chain-note-body-radius, var(--md-sys-shape-corner-small)) +
-        var(--spacing-2)
-    )
-    /
-    calc(
-      var(--chain-note-body-radius, var(--md-sys-shape-corner-small)) +
-        var(--spacing-1)
-    );
-  background-color: var(--md-sys-color-primary-container);
-  animation: chain-note-period-flash 1.1s ease-out forwards;
-  pointer-events: none;
-}
-@keyframes chain-note-period-flash {
-  0% {
-    background-color: var(--md-sys-color-primary-container);
+@keyframes chain-note-bar-fade-out {
+  from {
+    opacity: 0.45;
   }
-  45% {
-    background-color: var(--md-sys-color-primary-container);
-  }
-  100% {
-    background-color: transparent;
-  }
-}
-.chain-note--preview-focus .chain-note__body::after {
-  content: '';
-  position: absolute;
-  inset: -4px -8px;
-  z-index: -1;
-  border-radius:
-    calc(
-      var(--chain-note-body-radius, var(--md-sys-shape-corner-small)) +
-        var(--spacing-2)
-    )
-    /
-    calc(
-      var(--chain-note-body-radius, var(--md-sys-shape-corner-small)) +
-        var(--spacing-1)
-    );
-  background-color: color-mix(
-    in srgb,
-    var(--md-sys-color-primary-container) 55%,
-    transparent
-  );
-  opacity: 0;
-  transform: scale(0.995);
-  transform-origin: center;
-  animation: preview-navigation-focus
-    var(--md-sys-motion-duration-medium3)
-    var(--md-sys-motion-easing-emphasized) forwards;
-  pointer-events: none;
-}
-@keyframes preview-navigation-focus {
-  0% {
+  to {
     opacity: 0;
-    transform: scale(0.995);
-  }
-  35% {
-    opacity: 0.6;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1);
   }
 }
 .chain-note + .chain-note {
   border-top: 1px solid
     color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
   padding-top: var(--spacing-4);
+}
+/* O card realçado ocupa o gutter; evita que o divisor atravesse o fundo */
+.chain-note:is(
+  .chain-note--selected,
+  .chain-note--previewing,
+  .chain-note--period-selected,
+  .chain-note--period-selected-expiring,
+  .chain-note--marked,
+  .chain-note--period-flash,
+  .chain-note--search-flash,
+  .chain-note--new-flash,
+  .chain-note--preview-focus
+) {
+  border-top-color: transparent;
 }
 .chain-note__meta {
   display: flex;
@@ -2780,15 +2827,6 @@
 .chain-note__select-input:focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
-}
-.chain-note--marked .chain-note__body {
-  background-color: color-mix(
-    in srgb,
-    var(--md-sys-color-primary) 10%,
-    transparent
-  );
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--md-sys-color-primary) 36%, transparent);
 }
 .chain-note__actions {
   display: flex;
@@ -3010,13 +3048,6 @@
       transparent
     );
   }
-  .chain-note--selected .chain-note__body {
-    background-color: var(--md-sys-color-surface-container-low);
-  }
-  .chain-note--selected .chain-note__body--code,
-  .chain-note--selected .chain-note__body--verbatim {
-    background-color: var(--md-sys-color-surface-container);
-  }
   .chain-note__body:not(.chain-note__body--code):not(
       .chain-note__body--verbatim
     ):not(.chain-note__body--markdown)
@@ -3032,10 +3063,6 @@
     -webkit-line-clamp: 4;
     overflow: hidden;
   }
-}
-.chain-note--previewing .chain-note__body {
-  background-color: var(--md-sys-color-surface-container-high);
-  box-shadow: inset 0 0 0 2px var(--md-sys-color-primary);
 }
 .app-shell--full-note-content
   .chain-note__body:not(.chain-note__body--code):not(
@@ -5330,19 +5357,40 @@
   .chain-composer {
     transition: none;
   }
-  .chain-note--period-flash .chain-note__body::after,
-  .chain-note--search-flash .chain-note__body::after,
-  .chain-note--new-flash .chain-note__body::after {
+  .chain-note:is(
+      .chain-note--period-flash,
+      .chain-note--search-flash,
+      .chain-note--new-flash,
+      .chain-note--preview-focus
+    )::before {
     animation: none;
+  }
+  .chain-note:is(
+      .chain-note--period-flash,
+      .chain-note--search-flash,
+      .chain-note--new-flash,
+      .chain-note--preview-focus
+    )::after {
+    animation: none;
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  .chain-note:is(
+      .chain-note--period-flash,
+      .chain-note--search-flash,
+      .chain-note--new-flash,
+      .chain-note--preview-focus
+    ):not(
+      .chain-note--selected,
+      .chain-note--previewing,
+      .chain-note--period-selected,
+      .chain-note--marked
+    )::before {
     background-color: color-mix(
       in srgb,
-      var(--md-sys-color-primary-container) 55%,
+      var(--md-sys-color-primary-container) 42%,
       transparent
     );
-  }
-  .chain-note--preview-focus .chain-note__body::after {
-    animation: none;
-    opacity: 0;
   }
   .chain-attachment__progress:not([hidden]) {
     animation: none;

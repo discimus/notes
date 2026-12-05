@@ -985,11 +985,37 @@
 }
 .timeline-entry.timeline-entry--selected {
   background-color: var(--md-sys-color-surface-container-high);
-  box-shadow: inset 0 0 0 2px var(--md-sys-color-primary);
+  box-shadow: inset 4px 0 0 var(--md-sys-color-primary);
+}
+.timeline-entry.timeline-entry--selected:hover {
+  background-color: var(--md-sys-color-surface-container-high);
+}
+.timeline-entry.timeline-entry--marked {
+  background-color: var(--md-sys-color-surface-container);
+  box-shadow: inset 3px 0 0
+    color-mix(in srgb, var(--md-sys-color-primary) 45%, transparent);
+}
+.timeline-entry.timeline-entry--marked:hover {
+  background-color: var(--md-sys-color-surface-container);
 }
 .timeline-entry--preview-focus {
   position: relative;
   isolation: isolate;
+}
+.timeline-entry--preview-focus::before {
+  content: '';
+  position: absolute;
+  inset-block: var(--spacing-1);
+  inset-inline-start: 0;
+  width: 4px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-primary);
+  opacity: 0;
+  transform: scaleY(0.35);
+  transform-origin: center;
+  animation: timeline-focus-bar 1.1s
+    var(--md-sys-motion-easing-emphasized) forwards;
+  pointer-events: none;
 }
 .timeline-entry--preview-focus::after {
   content: '';
@@ -999,23 +1025,37 @@
   border-radius: inherit;
   background-color: color-mix(
     in srgb,
-    var(--md-sys-color-primary-container) 55%,
+    var(--md-sys-color-primary-container) 45%,
     transparent
   );
   opacity: 0;
-  transform: scale(0.995);
-  transform-origin: center;
-  animation: preview-navigation-focus
-    var(--md-sys-motion-duration-medium3)
+  animation: timeline-focus-surface 1.1s
     var(--md-sys-motion-easing-emphasized) forwards;
   pointer-events: none;
 }
-.timeline-entry.timeline-entry--selected:hover {
-  background-color: var(--md-sys-color-surface-container-high);
+@keyframes timeline-focus-bar {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.35);
+  }
+  30%,
+  85% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(1);
+  }
 }
-.timeline-entry.timeline-entry--marked {
-  background-color: var(--md-sys-color-surface-container-high);
-  box-shadow: inset 0 0 0 1px var(--md-sys-color-primary);
+@keyframes timeline-focus-surface {
+  0%,
+  45% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 .timeline-entry.timeline-entry--selectable {
   cursor: default;
@@ -1874,6 +1914,17 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .timeline-entry--preview-focus::before,
+  .timeline-entry--preview-focus::after {
+    animation: none;
+  }
+  .timeline-entry--preview-focus::before {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  .timeline-entry--preview-focus::after {
+    opacity: 0.55;
   }
 }
 
