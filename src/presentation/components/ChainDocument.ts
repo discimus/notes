@@ -531,7 +531,6 @@ export function mountChainDocument(
   const importButton = root.querySelector<HTMLButtonElement>('#chain-import-file')!;
   const fileInput = root.querySelector<HTMLInputElement>('#chain-file-input')!;
   const dropOverlay = root.querySelector<HTMLElement>('#chain-drop-overlay')!;
-  const header = root.querySelector<HTMLElement>('.chain-document__header')!;
   const documentAction = root.querySelector<HTMLButtonElement>('#chain-action-document')!;
   const quickImage = root.querySelector<HTMLButtonElement>('#chain-action-image')!;
   const quickAudio = root.querySelector<HTMLButtonElement>('#chain-action-audio')!;
@@ -2238,12 +2237,15 @@ export function mountChainDocument(
     compactTimer = null;
   };
 
-  const syncHeaderVisibility = (): void => {
-    const headerFocused = header.contains(document.activeElement);
-    const shouldHide = actionsCompact && !headerFocused;
-    const hidden = root.classList.contains('chain-document--header-hidden');
-    if (hidden === shouldHide) return;
-    root.classList.toggle('chain-document--header-hidden', shouldHide);
+  /**
+   * O header da coleção é estável: o scroll nunca altera sua altura.
+   * Quando o conteúdo passa por baixo, apenas elevamos a barra (MD3 top app bar).
+   */
+  const syncHeaderElevation = (): void => {
+    const elevated = scroll.scrollTop > 8;
+    const current = root.classList.contains('chain-document--header-scrolled');
+    if (current === elevated) return;
+    root.classList.toggle('chain-document--header-scrolled', elevated);
   };
 
   const setActionsCompact = (value: boolean): void => {
@@ -2251,14 +2253,12 @@ export function mountChainDocument(
     footerCompact = value;
     syncActionFooter();
     syncComposerInset();
-    syncHeaderVisibility();
   };
 
   const setActionsCompactPending = (): void => {
     actionsCompact = true;
     syncActionFooter();
     syncComposerInset();
-    syncHeaderVisibility();
   };
 
   const scheduleCompact = (): void => {
@@ -2362,6 +2362,7 @@ export function mountChainDocument(
 
     compactFrame = requestAnimationFrame(() => {
       compactFrame = null;
+      syncHeaderElevation();
 
       if (Date.now() < ignoreCompactUntil) {
         lastScrollTop = scroll.scrollTop;
@@ -2457,6 +2458,7 @@ export function mountChainDocument(
     syncNoteEditor();
     syncPreview();
     syncNoteSelection();
+    syncHeaderElevation();
 
     if (justLoaded) {
       requestAnimationFrame(() => {

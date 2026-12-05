@@ -2020,7 +2020,7 @@
   padding-block: var(--spacing-1);
 }
 .app-shell--compact .chain-note {
-  padding: var(--spacing-2) 0 var(--spacing-3);
+  padding-block: var(--spacing-2) var(--spacing-3);
 }
 .app-shell--compact .chain-note__meta {
   min-height: 20px;

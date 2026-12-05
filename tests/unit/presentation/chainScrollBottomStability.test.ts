@@ -61,7 +61,7 @@ describe('Estabilidade do scroll no fim da coleção', () => {
     vi.restoreAllMocks();
   });
 
-  it('não reexpande o header quando o clamp do layout ocorre no fim', () => {
+  it('mantém o header estável e o footer compacto no fim da coleção', () => {
     vi.useFakeTimers();
     let now = 0;
     vi.spyOn(Date, 'now').mockImplementation(() => now);
@@ -108,7 +108,7 @@ describe('Estabilidade do scroll no fim da coleção', () => {
 
     expect(
       view.element.classList.contains('chain-document--header-hidden')
-    ).toBe(true);
+    ).toBe(false);
     expect(
       view.element.classList.contains('chain-document--actions-compact')
     ).toBe(true);

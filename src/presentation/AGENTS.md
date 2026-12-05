@@ -157,7 +157,7 @@ editorStore.flush()
 ## Ações rápidas da coleção
 
 - O `ChainDocument` usa um footer absoluto, centralizado no fundo e fora da área de scroll. No modo leitura (`chain-document--notes-collapsed`), o documento não reserva faixa inferior: o scroll ocupa a altura toda e o conteúdo passa atrás do footer transparente, com `--chain-actions-overlay-space` no padding inferior do scroll. Com o compositor aberto, o footer de ações fica oculto e não há reserva adicional.
-- A row do header (tags, contador, importar e mais) colapsa com `chain-document--header-hidden` usando o mesmo estado de direção do scroll: `grid-template-rows` de `1fr` para `0fr`, padding e borda zerados, `opacity`/`visibility` com atraso e `pointer-events: none`. A guarda de foco impede o colapso enquanto o foco está dentro do header.
+- A row do header (tags, contador, importar e mais) é estável: o scroll nunca altera sua altura, evitando reflow da listagem. Ao rolar, o header recebe `chain-document--header-scrolled` apenas para elevação/tonalidade (`surface-container-low` + `elevation-1`). Tags e ações permanecem visíveis ao abrir a prévia e o compositor.
 - As ações são FABs MD3 com 56×56, raio de 16dp, elevação `level-1`, `surface-container-high` e state layer de 8%/12%; apenas `Documento` é funcional.
 - O FAB principal usa `primary-container`/`on-primary-container`; ícone e descrição ficam empilhados, com a descrição abaixo.
 - Imagem, áudio e link ficam `disabled` com indicação `Em breve`.

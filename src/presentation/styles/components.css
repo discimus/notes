@@ -2213,28 +2213,20 @@
   overflow: hidden;
   padding: var(--spacing-3) var(--spacing-6);
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
-  opacity: 1;
+  background-color: var(--md-sys-color-surface-container-lowest);
   transition:
-    grid-template-rows var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
-    padding var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
-    border-color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
-    opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    visibility 0s linear 0s;
+    background-color var(--md-sys-motion-duration-short3)
+      var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short3)
+      var(--md-sys-motion-easing-standard),
+    box-shadow var(--md-sys-motion-duration-short3)
+      var(--md-sys-motion-easing-standard);
 }
-.chain-document.chain-document--header-hidden > .chain-document__header {
-  grid-template-rows: 0fr;
-  padding-top: 0;
-  padding-bottom: 0;
+/* Barra estável: ao rolar, só eleva/tinta — nunca altera a altura. */
+.chain-document.chain-document--header-scrolled > .chain-document__header {
+  background-color: var(--md-sys-color-surface-container-low);
   border-bottom-color: transparent;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    grid-template-rows var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
-    padding var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
-    border-color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
-    opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    visibility 0s linear var(--md-sys-motion-duration-short4);
+  box-shadow: var(--md-sys-elevation-1);
 }
 .chain-document__meta {
   display: flex;
@@ -2325,6 +2317,7 @@
   overflow-y: auto;
   overflow-anchor: none;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   padding: var(--spacing-4) var(--spacing-6) var(--spacing-2);
 }
 .chain-document__history {
@@ -3136,12 +3129,6 @@
   .chain-composer:not(.chain-composer--fullscreen) {
     border-top: 1px solid CanvasText;
   }
-}
-.chain-document:not(.chain-document--notes-collapsed) .chain-document__tags,
-.chain-document:not(.chain-document--notes-collapsed) .chain-document__actions,
-.chain-document--preview-open .chain-document__tags,
-.chain-document--preview-open .chain-document__actions {
-  display: none;
 }
 .chain-document--preview-restore .chain-document__scroll,
 .chain-document--preview-restore .chain-composer {

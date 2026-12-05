@@ -51,7 +51,7 @@ function makeHandlers() {
   };
 }
 
-describe('Chain header visibility', () => {
+describe('Chain header stability', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
     appState.set({
@@ -89,71 +89,77 @@ describe('Chain header visibility', () => {
     vi.advanceTimersByTime(0);
     now = 200;
 
-    const scroll = view.element.querySelector<HTMLElement>('#chain-document-scroll');
+    const scroll = view.element.querySelector<HTMLElement>(
+      '#chain-document-scroll'
+    );
     if (!scroll) throw new Error('Scroll da coleção não encontrado');
 
     return { view, scroll };
   }
 
-  it('oculta ao descer e reexibe ao subir após o delay', () => {
+  it('mantém o header visível ao rolar e apenas eleva a barra', () => {
     const { view, scroll } = mount();
     const root = view.element;
-    const hiddenClass = 'chain-document--header-hidden';
 
-    expect(root.classList.contains(hiddenClass)).toBe(false);
+    expect(root.classList.contains('chain-document--header-hidden')).toBe(false);
+    expect(root.classList.contains('chain-document--header-scrolled')).toBe(
+      false
+    );
 
     scroll.scrollTop = 200;
     scroll.dispatchEvent(new Event('scroll'));
     vi.advanceTimersByTime(0);
-    expect(root.classList.contains(hiddenClass)).toBe(true);
 
-    scroll.scrollTop = 100;
-    scroll.dispatchEvent(new Event('scroll'));
-    vi.advanceTimersByTime(0);
-    expect(root.classList.contains(hiddenClass)).toBe(true);
+    expect(root.classList.contains('chain-document--header-hidden')).toBe(false);
+    expect(root.classList.contains('chain-document--header-scrolled')).toBe(
+      true
+    );
 
-    vi.advanceTimersByTime(119);
-    expect(root.classList.contains(hiddenClass)).toBe(true);
-
-    vi.advanceTimersByTime(1);
-    expect(root.classList.contains(hiddenClass)).toBe(false);
+    vi.advanceTimersByTime(120);
+    expect(root.classList.contains('chain-document--actions-compact')).toBe(
+      true
+    );
   });
 
-  it('reexibe imediatamente ao voltar ao topo', () => {
+  it('remove a elevação imediatamente ao voltar ao topo', () => {
     const { view, scroll } = mount();
     const root = view.element;
-    const hiddenClass = 'chain-document--header-hidden';
 
     scroll.scrollTop = 200;
     scroll.dispatchEvent(new Event('scroll'));
     vi.advanceTimersByTime(0);
-    expect(root.classList.contains(hiddenClass)).toBe(true);
+    expect(root.classList.contains('chain-document--header-scrolled')).toBe(
+      true
+    );
 
     scroll.scrollTop = 0;
     scroll.dispatchEvent(new Event('scroll'));
     vi.advanceTimersByTime(0);
-    expect(root.classList.contains(hiddenClass)).toBe(false);
+    expect(root.classList.contains('chain-document--header-scrolled')).toBe(
+      false
+    );
+    expect(root.classList.contains('chain-document--header-hidden')).toBe(false);
   });
 
-  it('não oculta enquanto o foco está dentro do header', () => {
+  it('mantém o header focável e as tags no DOM durante o scroll', () => {
     const { view, scroll } = mount();
     const root = view.element;
-    const hiddenClass = 'chain-document--header-hidden';
     const more = view.element.querySelector<HTMLButtonElement>('#chain-more');
+    const tags = view.element.querySelector<HTMLElement>('#chain-tags');
 
     if (!more) throw new Error('Menu da coleção não encontrado');
+    if (!tags) throw new Error('Tags da coleção não encontradas');
+
     more.focus();
     expect(document.activeElement).toBe(more);
 
     scroll.scrollTop = 200;
     scroll.dispatchEvent(new Event('scroll'));
     vi.advanceTimersByTime(0);
-    expect(root.classList.contains(hiddenClass)).toBe(false);
 
-    more.blur();
-    scroll.scrollTop = 300;
-    scroll.dispatchEvent(new Event('scroll'));
-    vi.advanceTimersByTime(0);
-    expect(root.classList.contains(hiddenClass)).toBe(true);
+    expect(document.activeElement).toBe(more);
+    expect(more.isConnected).toBe(true);
+    expect(tags.isConnected).toBe(true);
+    expect(root.classList.contains('chain-document--header-hidden')).toBe(false);
   });
 });
