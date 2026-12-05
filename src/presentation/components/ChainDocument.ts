@@ -485,9 +485,7 @@ export function mountChainDocument(
         </div>
 
         <div class="chain-composer__footer">
-          <button class="chain-composer__placeholder" id="chain-composer-placeholder" type="button">
-            Escreva uma nova nota…
-          </button>
+          <button class="chain-composer__placeholder" id="chain-composer-placeholder" type="button"><span class="chain-composer__placeholder-text" id="chain-composer-placeholder-label">Escreva uma nova nota…</span></button>
           <span class="chain-composer__status" id="chain-composer-status" aria-live="polite"></span>
           <div class="chain-composer__actions">
             ${renderQuickActions({
@@ -560,6 +558,9 @@ export function mountChainDocument(
   const composerStatus = root.querySelector<HTMLElement>('#chain-composer-status')!;
   const composerPlaceholder = root.querySelector<HTMLButtonElement>(
     '#chain-composer-placeholder'
+  )!;
+  const composerPlaceholderLabel = root.querySelector<HTMLElement>(
+    '#chain-composer-placeholder-label'
   )!;
   const fullscreenButton = root.querySelector<HTMLButtonElement>(
     '#chain-composer-fullscreen'
@@ -1183,7 +1184,7 @@ export function mountChainDocument(
     composerBody.hidden = collapsed;
     composerToolbar.hidden = collapsed || !hasEnrichmentActions();
     composerPlaceholder.hidden = !collapsed;
-    composerPlaceholder.textContent =
+    composerPlaceholderLabel.textContent =
       draftPreview.length > 0 ? draftPreview : 'Escreva uma nova nota…';
     composerPlaceholder.title = draftPreview.length > 0 ? draftPreview : '';
     composerStatus.hidden = collapsed;

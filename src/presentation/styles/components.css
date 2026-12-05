@@ -3175,7 +3175,7 @@
   background-color: var(--md-sys-color-surface-container);
 }
 .chain-composer__placeholder {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   min-height: 40px;
   overflow: hidden;
@@ -3195,7 +3195,6 @@
   font-size: var(--md-sys-typescale-body-large-size);
   line-height: var(--md-sys-typescale-body-large-line-height);
   text-align: left;
-  text-overflow: ellipsis;
   white-space: nowrap;
   cursor: text;
   -webkit-tap-highlight-color: transparent;
@@ -3204,6 +3203,12 @@
       var(--md-sys-motion-easing-standard),
     color var(--md-sys-motion-duration-short2)
       var(--md-sys-motion-easing-standard);
+}
+.chain-composer__placeholder-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .chain-composer__placeholder::before {
   content: 'edit';
@@ -5188,7 +5193,9 @@
 .chain-quick-actions.chain-quick-actions--composer {
   gap: 2px;
   padding: 0;
-  overflow: visible;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
   border: 0;
   border-radius: 0;
   background: transparent;
