@@ -60,7 +60,7 @@ function renderedNoteIds(
   ].map((element) => element.dataset['noteId'] ?? '');
 }
 
-describe('Histórico contínuo por mês', () => {
+describe('Histórico mensal sem acúmulo de meses', () => {
   let view: ReturnType<typeof mountChainDocument> | null = null;
 
   beforeEach(() => {
@@ -74,33 +74,20 @@ describe('Histórico contínuo por mês', () => {
     document.body.innerHTML = '';
   });
 
-  it('começa no mês mais recente e carrega meses anteriores pela borda', () => {
+  it('substitui o mês exibido em vez de carregar meses acima', () => {
     view = mountChainDocument(makeTab(), makeHandlers());
     document.body.appendChild(view.element);
 
     expect(renderedNoteIds(view)).toEqual(['mar-1', 'mar-2', 'mar-3']);
 
-    const older = view.element.querySelector<HTMLButtonElement>(
-      '[data-history-edge="older"] button'
-    );
-    expect(older?.textContent).toBe('Carregar meses anteriores');
-    expect(
-      view.element.querySelector<HTMLElement>('[data-history-edge="newer"]')
-        ?.hidden
-    ).toBe(true);
+    view.element
+      .querySelector<HTMLButtonElement>('[data-month-nav="older"]')
+      ?.click();
 
-    older?.click();
-
-    expect(renderedNoteIds(view)).toEqual([
-      'feb-1',
-      'feb-2',
-      'mar-1',
-      'mar-2',
-      'mar-3',
-    ]);
+    expect(renderedNoteIds(view)).toEqual(['feb-1', 'feb-2']);
     expect(
       view.element.querySelectorAll('.chain-month-group')
-    ).toHaveLength(2);
+    ).toHaveLength(1);
     expect(
       view.element.querySelector(
         '[data-month-key="2026-02"] .chain-month-group__name'
@@ -108,21 +95,17 @@ describe('Histórico contínuo por mês', () => {
     ).toBe('Fevereiro de 2026');
 
     view.element
-      .querySelector<HTMLButtonElement>('[data-history-edge="older"] button')
+      .querySelector<HTMLButtonElement>('[data-month-nav="older"]')
       ?.click();
 
-    expect(renderedNoteIds(view)).toEqual([
-      'jan-1',
-      'jan-2',
-      'feb-1',
-      'feb-2',
-      'mar-1',
-      'mar-2',
-      'mar-3',
-    ]);
+    expect(renderedNoteIds(view)).toEqual(['jan-1', 'jan-2']);
     expect(
-      view.element.querySelector<HTMLElement>('[data-history-edge="older"]')
-        ?.hidden
+      view.element.querySelectorAll('.chain-month-group')
+    ).toHaveLength(1);
+    expect(
+      view.element.querySelector<HTMLButtonElement>(
+        '[data-month-nav="older"]'
+      )?.disabled
     ).toBe(true);
   });
 });

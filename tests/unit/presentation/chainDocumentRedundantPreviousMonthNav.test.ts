@@ -62,27 +62,33 @@ describe('ChainDocument - sem navegação mensal duplicada', () => {
     document.body.innerHTML = '';
   });
 
-  it('mantém um único controle por borda e remove a paginação antiga', () => {
+  it('mantém um único par de controles e remove a paginação antiga', () => {
     view = mountChainDocument(makeTab(), makeHandlers());
     document.body.appendChild(view.element);
 
     expect(
-      view.element.querySelectorAll('[data-history-edge="older"]')
+      view.element.querySelectorAll('[data-month-nav="older"]')
     ).toHaveLength(1);
     expect(
-      view.element.querySelectorAll('[data-history-edge="newer"]')
+      view.element.querySelectorAll('[data-month-nav="newer"]')
     ).toHaveLength(1);
     expect(view.element.querySelector('.chain-history-pagination')).toBeNull();
     expect(view.element.querySelector('.chain-history-sentinel')).toBeNull();
+    expect(view.element.querySelector('.chain-history-edge')).toBeNull();
     expect(view.element.textContent).not.toContain('Mês anterior');
 
     view.element
-      .querySelector<HTMLButtonElement>('[data-history-edge="older"] button')
+      .querySelector<HTMLButtonElement>('[data-month-nav="older"]')
       ?.click();
 
     expect(
-      view.element.querySelectorAll('[data-history-edge="older"]')
+      view.element.querySelectorAll('[data-month-nav="older"]')
     ).toHaveLength(1);
-    expect(view.element.querySelector('.chain-history-pagination')).toBeNull();
+    expect(
+      view.element.querySelectorAll('[data-month-nav="newer"]')
+    ).toHaveLength(1);
+    expect(
+      view.element.querySelectorAll('.chain-month-group')
+    ).toHaveLength(1);
   });
 });

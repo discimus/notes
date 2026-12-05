@@ -2019,6 +2019,10 @@
 .app-shell--compact .chain-date-group__label {
   padding-block: var(--spacing-1);
 }
+.app-shell--compact .chain-month-nav__button {
+  width: 36px;
+  height: 36px;
+}
 .app-shell--compact .chain-month-group__label {
   min-height: 36px;
 }

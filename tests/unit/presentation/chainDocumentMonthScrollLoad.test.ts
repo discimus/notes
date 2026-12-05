@@ -52,7 +52,15 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
-describe('Carregamento de meses pelo scroll', () => {
+function renderedNoteIds(
+  view: ReturnType<typeof mountChainDocument>
+): string[] {
+  return [
+    ...view.element.querySelectorAll<HTMLElement>('.chain-note'),
+  ].map((element) => element.dataset['noteId'] ?? '');
+}
+
+describe('Histórico mensal sem carregamento dinâmico pelo scroll', () => {
   let view: ReturnType<typeof mountChainDocument> | null = null;
 
   beforeEach(() => {
@@ -66,7 +74,7 @@ describe('Carregamento de meses pelo scroll', () => {
     document.body.innerHTML = '';
   });
 
-  it('carrega o mês anterior ao chegar perto do topo', async () => {
+  it('não carrega outro mês ao chegar perto do topo ou do rodapé', async () => {
     view = mountChainDocument(makeTab(), makeHandlers());
     document.body.appendChild(view.element);
     const scroll = view.element.querySelector<HTMLElement>(
@@ -82,88 +90,37 @@ describe('Carregamento de meses pelo scroll', () => {
       configurable: true,
       value: 400,
     });
+
     scroll.scrollTop = 0;
     scroll.dispatchEvent(new Event('scroll'));
     await nextFrame();
 
-    expect(view.element.querySelector('[data-note-id="feb"]')).not.toBeNull();
+    expect(renderedNoteIds(view)).toEqual(['mar']);
     expect(
       view.element.querySelectorAll('.chain-month-group')
-    ).toHaveLength(2);
+    ).toHaveLength(1);
+
+    scroll.scrollTop = 200;
+    scroll.dispatchEvent(new Event('scroll'));
+    await nextFrame();
+
+    expect(renderedNoteIds(view)).toEqual(['mar']);
+    expect(
+      view.element.querySelectorAll('.chain-month-group')
+    ).toHaveLength(1);
   });
 
-  it('preserva a posição do conteúdo ao inserir um mês acima', () => {
+  it('troca o mês somente por ação explícita nos botões', () => {
     view = mountChainDocument(makeTab(), makeHandlers());
     document.body.appendChild(view.element);
-    const scroll = view.element.querySelector<HTMLElement>(
-      '#chain-document-scroll'
-    )!;
-
-    Object.defineProperty(scroll, 'clientHeight', {
-      configurable: true,
-      value: 200,
-    });
-    Object.defineProperty(scroll, 'scrollHeight', {
-      configurable: true,
-      get: () =>
-        1000 +
-        (view?.element.querySelectorAll('.chain-month-group').length ?? 0) *
-          100,
-    });
-    scroll.scrollTop = 100;
 
     view.element
-      .querySelector<HTMLButtonElement>('[data-history-edge="older"] button')
+      .querySelector<HTMLButtonElement>('[data-month-nav="older"]')
       ?.click();
 
-    expect(scroll.scrollTop).toBe(200);
-  });
-
-  it('não salta para o mês inserido ao carregar meses anteriores', () => {
-    view = mountChainDocument(makeTab(), makeHandlers());
-    document.body.appendChild(view.element);
-    const scroll = view.element.querySelector<HTMLElement>(
-      '#chain-document-scroll'
-    )!;
-
-    Object.defineProperty(scroll, 'clientHeight', {
-      configurable: true,
-      value: 200,
-    });
-    Object.defineProperty(scroll, 'scrollHeight', {
-      configurable: true,
-      get: () =>
-        1000 +
-        (view?.element.querySelectorAll('.chain-month-group').length ?? 0) *
-          100,
-    });
-    scroll.scrollTop = 100;
-
-    const originalRect = HTMLElement.prototype.getBoundingClientRect;
-    const rectSpy = vi
-      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockImplementation(function (this: HTMLElement) {
-        if (this.classList.contains('chain-month-group')) {
-          return {
-            top: 5000,
-            bottom: 6000,
-            left: 0,
-            right: 600,
-            width: 600,
-            height: 1000,
-            x: 0,
-            y: 5000,
-            toJSON: () => ({}),
-          } as DOMRect;
-        }
-        return originalRect.call(this);
-      });
-
-    view.element
-      .querySelector<HTMLButtonElement>('[data-history-edge="older"] button')
-      ?.click();
-
-    expect(scroll.scrollTop).toBe(200);
-    rectSpy.mockRestore();
+    expect(renderedNoteIds(view)).toEqual(['feb']);
+    expect(
+      view.element.querySelectorAll('.chain-month-group')
+    ).toHaveLength(1);
   });
 });

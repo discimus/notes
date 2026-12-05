@@ -56,7 +56,7 @@ function renderedNoteIds(
   ].map((element) => element.dataset['noteId'] ?? '');
 }
 
-describe('ChainDocument - controles de borda do histórico', () => {
+describe('ChainDocument - barra enxuta de navegação entre meses', () => {
   let view: ReturnType<typeof mountChainDocument> | null = null;
 
   beforeEach(() => {
@@ -70,40 +70,41 @@ describe('ChainDocument - controles de borda do histórico', () => {
     document.body.innerHTML = '';
   });
 
-  it('usa text buttons enxutos e carrega meses nos dois sentidos', () => {
+  it('usa dois icon buttons com rótulos acessíveis e sem paginação antiga', () => {
     view = mountChainDocument(makeTab(), makeHandlers());
     document.body.appendChild(view.element);
 
-    const olderEdge = view.element.querySelector<HTMLElement>(
-      '[data-history-edge="older"]'
+    const older = view.element.querySelector<HTMLButtonElement>(
+      '[data-month-nav="older"]'
     );
-    const newerEdge = view.element.querySelector<HTMLElement>(
-      '[data-history-edge="newer"]'
+    const newer = view.element.querySelector<HTMLButtonElement>(
+      '[data-month-nav="newer"]'
     );
-    expect(olderEdge?.hidden).toBe(false);
-    expect(olderEdge?.querySelector('button')?.textContent).toBe(
-      'Carregar meses anteriores'
+    const heading = view.element.querySelector<HTMLElement>(
+      '.chain-month-group__heading'
     );
-    expect(newerEdge?.hidden).toBe(true);
+
+    expect(older?.querySelector('.chain-month-nav__icon')?.textContent).toBe(
+      'chevron_left'
+    );
+    expect(newer?.querySelector('.chain-month-nav__icon')?.textContent).toBe(
+      'chevron_right'
+    );
+    expect(older?.getAttribute('aria-label')).toBe(
+      'Mês anterior: Fevereiro de 2026'
+    );
+    expect(older?.title).toBe('Mês anterior: Fevereiro de 2026');
+    expect(heading?.querySelector('.chain-month-group__label')).not.toBeNull();
     expect(view.element.querySelector('.chain-history-pagination')).toBeNull();
+    expect(view.element.querySelector('.chain-history-edge')).toBeNull();
 
-    view.element
-      .querySelector<HTMLButtonElement>('.chain-month-group__label')
-      ?.click();
-    document
-      .querySelector<HTMLButtonElement>('[data-period-key="2026-01"]')
-      ?.click();
+    older?.click();
 
-    expect(renderedNoteIds(view)).toEqual(['jan']);
+    expect(renderedNoteIds(view)).toEqual(['feb']);
     expect(
-      view.element.querySelector<HTMLElement>('[data-history-edge="newer"]')
-        ?.hidden
+      view.element.querySelector<HTMLButtonElement>(
+        '[data-month-nav="newer"]'
+      )?.disabled
     ).toBe(false);
-
-    view.element
-      .querySelector<HTMLButtonElement>('[data-history-edge="newer"] button')
-      ?.click();
-
-    expect(renderedNoteIds(view)).toEqual(['jan', 'feb']);
   });
 });
