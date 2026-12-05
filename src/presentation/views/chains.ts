@@ -13,6 +13,7 @@ import {
   isVerbatimContentType,
   NOTE_CONTENT_TYPE_META,
 } from '../app/noteContentTypes.js';
+import { handleTextareaTabKey } from '../components/textareaIndent.js';
 import { showChainMenu, showComposerModal } from './menus.js';
 import { renderNavToggle } from '../components/NavToggle.js';
 import {
@@ -513,6 +514,7 @@ function startVerbatimNoteEdit(
     void save();
   }, { once: true });
   editor.addEventListener('keydown', (event) => {
+    if (handleTextareaTabKey(event, editor)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       finished = true;

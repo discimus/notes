@@ -32,6 +32,7 @@ import { mountActiveLineHighlight } from './ActiveLineHighlight.js';
 import { mountInlineTagEditor } from './InlineTagEditor.js';
 import type { InlineTagEditorView } from './InlineTagEditor.js';
 import { mountContentTypeMenu } from './ContentTypeMenu.js';
+import { handleTextareaTabKey } from './textareaIndent.js';
 import { mountPeriodMenu } from './PeriodMenu.js';
 import {
   renderEnrichmentActions,
@@ -2234,6 +2235,14 @@ export function mountChainDocument(
     syncNoteEditor();
   });
   composer.addEventListener('keydown', (event) => {
+    const activeTab = activeNoteTab();
+    if (
+      activeTab &&
+      isVerbatimContentType(contentTypeOf(activeTab)) &&
+      handleTextareaTabKey(event, composer)
+    ) {
+      return;
+    }
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
       return;
     }

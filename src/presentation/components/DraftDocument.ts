@@ -8,6 +8,7 @@ import {
 import { el } from '../dom.js';
 import { mountActiveLineHighlight } from './ActiveLineHighlight.js';
 import { mountContentTypeMenu } from './ContentTypeMenu.js';
+import { handleTextareaTabKey } from './textareaIndent.js';
 
 export interface DraftDocumentHandlers {
   onInput: (value: string) => void;
@@ -125,6 +126,16 @@ export function mountDraftDocument(
     currentTab = { ...currentTab, content: textarea.value };
     handlers.onInput(textarea.value);
     syncSurface();
+  });
+  textarea.addEventListener('keydown', (event) => {
+    if (!isVerbatimContentType(contentTypeOf(currentTab))) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      textarea.blur();
+      return;
+    }
+    handleTextareaTabKey(event, textarea);
   });
   const update = (tabValue: DraftTab): void => {
     currentTab = tabValue;

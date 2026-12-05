@@ -45,6 +45,7 @@ describe('registry de configurações', () => {
       'appearance.compact-mode',
     ]);
     expect(settingsForSection('notes').map((setting) => setting.id)).toEqual([
+      'notes.default-content-type',
       'notes.full-content',
       'notes.image-layout',
       'notes.auto-open-blank-editor',

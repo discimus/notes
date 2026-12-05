@@ -1,4 +1,9 @@
+import type { NoteContentType } from '@application/dto/index.js';
 import { appState } from '../../state/AppState.js';
+import {
+  getDefaultNoteContentType,
+  setDefaultNoteContentType,
+} from '../../app/defaultNoteContentType.js';
 import {
   getAutoOpenBlankEditor,
   setAutoOpenBlankEditor,
@@ -34,6 +39,36 @@ export const notesSection: SettingsSection = {
 };
 
 export const notesSettings: readonly SettingDefinition[] = [
+  {
+    id: 'notes.default-content-type',
+    section: 'notes',
+    control: 'radio',
+    controlId: 'settings-default-content-type',
+    label: 'Tipo de conteúdo padrão',
+    description:
+      'Define o tipo pré-selecionado ao criar novas notas e documentos em branco.',
+    keywords: ['texto', 'código', 'markdown', 'padrão', 'novo', 'documento'],
+    defaultValue: 'text',
+    options: [
+      {
+        value: 'text',
+        label: 'Texto',
+        description: 'Notas de texto puro, com corretor ativo.',
+      },
+      {
+        value: 'code',
+        label: 'Código',
+        description: 'Trechos em fonte monoespaçada, com Tab para indentar.',
+      },
+      {
+        value: 'markdown',
+        label: 'Markdown',
+        description: 'Notas com formatação Markdown e Tab para indentar.',
+      },
+    ],
+    get: getDefaultNoteContentType,
+    set: (value) => setDefaultNoteContentType(value as NoteContentType),
+  },
   {
     id: 'notes.full-content',
     section: 'notes',

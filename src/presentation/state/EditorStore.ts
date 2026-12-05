@@ -4,6 +4,7 @@ import {
   isNoteContentType,
   normalizeNoteContentType,
 } from '../app/noteContentTypes.js';
+import { getDefaultNoteContentType } from '../app/defaultNoteContentType.js';
 import { PendingDraftsCache } from './PendingDraftsCache.js';
 
 export interface EditorTarget {
@@ -125,7 +126,11 @@ function isChainNoteTab(value: unknown): value is ChainNoteTab {
 }
 
 function createBlankNoteTab(): ChainNoteTab {
-  return { id: generateId(), content: '', contentType: 'text' };
+  return {
+    id: generateId(),
+    content: '',
+    contentType: getDefaultNoteContentType(),
+  };
 }
 
 function cloneNoteTab(noteTab: ChainNoteTab): ChainNoteTab {
@@ -282,14 +287,15 @@ export class EditorStore {
   }
 
   createDraftTab(): DraftTab {
+    const contentType = getDefaultNoteContentType();
     const tab: DraftTab = {
       kind: 'draft',
       id: generateId(),
       title: 'Sem título',
       content: '',
-      contentType: 'text',
+      contentType,
       savedContent: '',
-      savedContentType: 'text',
+      savedContentType: contentType,
       target: null,
     };
 
