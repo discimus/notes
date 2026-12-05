@@ -227,7 +227,7 @@ describe('Ações de prévia e edição da nota', () => {
     );
   });
 
-  it('fecha o preview ao clicar fora dele', () => {
+  it('troca a prévia ao clicar em outra nota', () => {
     const view = mountChainDocument(makeTab(), makeHandlers());
     const previewHost = view.element.querySelector<HTMLElement>(
       '#chain-note-preview'
@@ -242,10 +242,11 @@ describe('Ações de prévia e edição da nota', () => {
       .querySelector<HTMLElement>('[data-note-id="note-2"] .chain-note__time')
       ?.click();
 
-    expect(previewHost.hidden).toBe(true);
+    expect(previewHost.hidden).toBe(false);
     expect(view.element.classList.contains('chain-document--preview-open')).toBe(
-      false
+      true
     );
+    expect(previewHost.textContent).toContain('Segunda nota');
   });
 
   it('fecha o preview com Escape', () => {

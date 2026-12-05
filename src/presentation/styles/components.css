@@ -2580,6 +2580,7 @@
   border-radius: var(--md-sys-shape-corner-medium);
   content-visibility: auto;
   contain-intrinsic-size: auto 140px;
+  cursor: pointer;
   transition: border-color var(--md-sys-motion-duration-short3)
     var(--md-sys-motion-easing-standard);
 }
@@ -2634,6 +2635,21 @@
 .chain-note--previewing::after {
   opacity: 1;
   transform: scaleY(1);
+}
+/* O card inteiro é o alvo de clique; hover só quando não há realce ativo */
+.chain-note:hover:not(
+    :is(
+      .chain-note--selected,
+      .chain-note--previewing,
+      .chain-note--period-selected,
+      .chain-note--marked
+    )
+  )::before {
+  background-color: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 4%,
+    transparent
+  );
 }
 /* Blocos de código precisam de contraste sobre o card realçado */
 .chain-note:is(

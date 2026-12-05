@@ -121,7 +121,7 @@ describe('Chain note history outside click', () => {
     expect(findEditTab(store, chainId, 'note-2')).not.toBeNull();
   });
 
-  it('recolhe o compositor ao clicar nos metadados de uma nota sem fechar a aba', async () => {
+  it('abre a prévia ao clicar nos metadados de uma nota e preserva a aba', async () => {
     const { store, host, chainId } = mountWithNotes([first, second]);
 
     await vi.waitFor(() => {
@@ -133,10 +133,19 @@ describe('Chain note history outside click', () => {
       ?.click();
 
     await vi.waitFor(() => {
-      const tab = store.getTab(chainId);
-      if (!tab || tab.kind !== 'chain') throw new Error('Coleção não encontrada');
-      expect(tab.composerCollapsed).toBe(true);
+      expect(
+        host
+          .querySelector('.chain-document')
+          ?.classList.contains('chain-document--preview-open')
+      ).toBe(true);
     });
+    expect(
+      host.querySelector('#chain-note-preview')?.textContent
+    ).toContain('Primeira nota');
+
+    const tab = store.getTab(chainId);
+    if (!tab || tab.kind !== 'chain') throw new Error('Coleção não encontrada');
+    expect(tab.composerCollapsed).toBe(true);
     expect(findEditTab(store, chainId, 'note-2')).not.toBeNull();
   });
 

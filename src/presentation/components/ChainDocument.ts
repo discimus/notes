@@ -202,6 +202,7 @@ function renderNote(
   const article = el('article', 'chain-note');
   article.setAttribute('data-note-id', note.id);
   article.setAttribute('aria-label', `Nota de ${formatDateFull(note.createdAt)}`);
+  article.title = 'Clique para visualizar; use Editar para abrir o editor.';
   article.tabIndex = -1;
   article.classList.toggle('chain-note--selected', selected);
   article.setAttribute('aria-current', selected ? 'true' : 'false');
@@ -354,13 +355,6 @@ function renderNote(
       attachmentOnly ? ' chain-note__body--attachment-only' : ''
     }`
   );
-  body.title = 'Clique para visualizar; use Editar para abrir o editor.';
-  body.addEventListener('click', (event) => {
-    const target = event.target as Element | null;
-    if (target?.closest('a, button')) return;
-    handlers.onPreview?.(note.id);
-  });
-
   const setDropTarget = (active: boolean): void => {
     article.classList.toggle('chain-note--drop-target', active);
   };
@@ -901,9 +895,13 @@ export function mountChainDocument(
     root.classList.toggle('chain-document--preview-open', open);
     previewHost.hidden = !open;
     history.querySelectorAll<HTMLElement>('.chain-note').forEach((article) => {
-      article.classList.toggle(
-        'chain-note--previewing',
-        article.dataset['noteId'] === previewNoteId
+      const previewing = article.dataset['noteId'] === previewNoteId;
+      article.classList.toggle('chain-note--previewing', previewing);
+      article.setAttribute(
+        'aria-current',
+        previewing || article.classList.contains('chain-note--selected')
+          ? 'true'
+          : 'false'
       );
     });
 
@@ -994,6 +992,7 @@ export function mountChainDocument(
   }
 
   function openPreview(noteId: string, query = ''): void {
+    if (selectionMode) setSelectionMode(false, { focus: false });
     const opening = previewNoteId === null;
     previewNoteId = noteId;
     previewQuery = query;
@@ -1042,7 +1041,10 @@ export function mountChainDocument(
     }`;
   };
 
-  const setSelectionMode = (active: boolean): void => {
+  const setSelectionMode = (
+    active: boolean,
+    options: { focus?: boolean } = {}
+  ): void => {
     if (selectionMode === active) return;
     selectionMode = active;
 
@@ -1063,6 +1065,7 @@ export function mountChainDocument(
     if (icon) icon.textContent = active ? 'close' : 'checklist';
 
     syncNoteSelection();
+    if (options.focus === false) return;
     if (active) selectAll.focus({ preventScroll: true });
     else selectToggle.focus({ preventScroll: true });
   };
@@ -1081,14 +1084,19 @@ export function mountChainDocument(
     syncNoteSelection();
   });
 
+  const toggleSelectedNote = (noteId: string): void => {
+    if (!selectionMode) return;
+    if (selectedNoteIds.has(noteId)) selectedNoteIds.delete(noteId);
+    else selectedNoteIds.add(noteId);
+    syncNoteSelection();
+  };
+
   const onNoteSelectionClick = (event: Event): void => {
     const target = event.target;
     if (!(target instanceof HTMLInputElement)) return;
     const noteId = target.dataset['noteSelect'];
     if (!noteId || !selectionMode) return;
-    if (target.checked) selectedNoteIds.add(noteId);
-    else selectedNoteIds.delete(noteId);
-    syncNoteSelection();
+    toggleSelectedNote(noteId);
   };
   history.addEventListener('click', onNoteSelectionClick);
 
@@ -1096,6 +1104,7 @@ export function mountChainDocument(
     noteId: string,
     options?: { focus?: boolean; preview?: boolean }
   ): void => {
+    if (selectionMode) setSelectionMode(false, { focus: false });
     cancelAutoEdit();
     closePreview();
     if (options) handlers.onEditNote?.(noteId, options);
@@ -1401,8 +1410,9 @@ export function mountChainDocument(
       if (!noteId) return;
 
       const selected = noteId === activeEditNoteId;
+      const current = selected || noteId === previewNoteId;
       article.classList.toggle('chain-note--selected', selected);
-      article.setAttribute('aria-current', selected ? 'true' : 'false');
+      article.setAttribute('aria-current', current ? 'true' : 'false');
 
       const meta = article.querySelector<HTMLElement>('.chain-note__meta');
       if (!meta) return;
@@ -1925,6 +1935,27 @@ export function mountChainDocument(
   quickLink.addEventListener('click', triggerPaste);
   toolbarLink.addEventListener('click', triggerPaste);
 
+  const hasTextSelectionInside = (element: HTMLElement): boolean => {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+      return false;
+    }
+    const anchor = selection.anchorNode;
+    const focus = selection.focusNode;
+    return Boolean(
+      anchor && focus && element.contains(anchor) && element.contains(focus)
+    );
+  };
+
+  const focusNoteCard = (noteId: string | null): void => {
+    if (!noteId) return;
+    requestAnimationFrame(() => {
+      history
+        .querySelector<HTMLElement>(`.chain-note[data-note-id="${noteId}"]`)
+        ?.focus({ preventScroll: true });
+    });
+  };
+
   const onHistoryClick = (event: MouseEvent): void => {
     const target = event.target as Element | null;
     if (!target) return;
@@ -1934,18 +1965,38 @@ export function mountChainDocument(
       periodMenu.open(periodTrigger);
       return;
     }
-    if (target.closest('.chain-note__body')) return;
-    if (target.closest('#chain-note-preview')) return;
-    if (target.closest('button, a, input, textarea, select, [contenteditable="true"]')) {
+    if (
+      target.closest(
+        'button, a, input, textarea, select, label, [contenteditable="true"]'
+      )
+    ) {
+      return;
+    }
+
+    const card = target.closest<HTMLElement>('.chain-note');
+    if (card) {
+      if (hasTextSelectionInside(card)) return;
+      const noteId = card.dataset['noteId'];
+      if (!noteId) return;
+      if (selectionMode) toggleSelectedNote(noteId);
+      else openPreview(noteId);
+      return;
+    }
+
+    if (selectionMode) {
+      setSelectionMode(false);
       return;
     }
     if (previewNoteId !== null) {
+      const noteId = previewNoteId;
       closePreview();
+      focusNoteCard(noteId);
       return;
     }
     if (currentTab.composerCollapsed) return;
 
     collapseComposerWithFeedback();
+    requestAnimationFrame(() => documentAction.focus({ preventScroll: true }));
   };
   scroll.addEventListener('click', onHistoryClick);
 
