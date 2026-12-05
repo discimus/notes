@@ -122,7 +122,7 @@ describe('Snackbar ao recolher o compositor com rascunho sujo', () => {
     expect(handlers.onExpandComposer).toHaveBeenCalledTimes(1);
   });
 
-  it('não exibe snackbar ao abrir a prévia da nota', () => {
+  it('exibe o mesmo snackbar ao abrir a prévia com rascunho sujo', () => {
     const handlers = makeHandlers();
     view = mountChainDocument(
       makeTab({ content: 'Rascunho', withNote: true }),
@@ -132,6 +132,10 @@ describe('Snackbar ao recolher o compositor com rascunho sujo', () => {
     view.previewNote('note-1');
 
     expect(handlers.onCollapseComposer).toHaveBeenCalledTimes(1);
-    expect(document.querySelector('.snackbar')).toBeNull();
+    const snackbar = document.querySelector<HTMLElement>('.snackbar');
+    expect(snackbar?.textContent).toContain('1 nota não salva');
+    expect(snackbar?.querySelector('.snackbar__action')?.textContent).toBe(
+      'Retomar'
+    );
   });
 });

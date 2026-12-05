@@ -994,19 +994,12 @@ export function mountChainDocument(
   function openPreview(noteId: string, query = ''): void {
     if (selectionMode) setSelectionMode(false, { focus: false });
     const opening = previewNoteId === null;
+    const wasExpanded = !currentTab.composerCollapsed;
     previewNoteId = noteId;
     previewQuery = query;
 
-    if (opening) {
-      composerExpandedBeforePreview = !currentTab.composerCollapsed;
-      if (composerExpandedBeforePreview) {
-        if (handlers.onSetComposerCollapsed) {
-          handlers.onSetComposerCollapsed(true);
-        } else {
-          handlers.onCollapseComposer?.();
-        }
-      }
-    }
+    if (opening) composerExpandedBeforePreview = wasExpanded;
+    if (wasExpanded) minimizeComposer();
 
     syncPreview();
   }
@@ -1227,9 +1220,18 @@ export function mountChainDocument(
     requestAnimationFrame(syncComposerInset);
   };
 
-  const collapseComposerWithFeedback = (): void => {
+  /**
+   * Minimiza o compositor por clique fora. Nunca expande: a expansão fica
+   * restrita ao FAB Documento, ao placeholder e ao "Retomar" do snackbar.
+   */
+  const minimizeComposer = (): void => {
+    if (currentTab.composerCollapsed) return;
     const dirtyCount = currentTab.noteTabs.filter(isChainNoteTabDirty).length;
-    handlers.onCollapseComposer?.();
+    if (handlers.onSetComposerCollapsed) {
+      handlers.onSetComposerCollapsed(true);
+    } else {
+      handlers.onCollapseComposer?.();
+    }
     if (dirtyCount > 0) {
       snackbar.success(
         dirtyCount === 1 ? '1 nota não salva' : `${dirtyCount} notas não salvas`,
@@ -1989,13 +1991,14 @@ export function mountChainDocument(
     }
     if (previewNoteId !== null) {
       const noteId = previewNoteId;
-      closePreview();
+      closePreview({ restoreComposer: false });
+      minimizeComposer();
       focusNoteCard(noteId);
       return;
     }
     if (currentTab.composerCollapsed) return;
 
-    collapseComposerWithFeedback();
+    minimizeComposer();
     requestAnimationFrame(() => documentAction.focus({ preventScroll: true }));
   };
   scroll.addEventListener('click', onHistoryClick);
@@ -2066,7 +2069,7 @@ export function mountChainDocument(
 
     event.preventDefault();
     event.stopPropagation();
-    collapseComposerWithFeedback();
+    minimizeComposer();
   };
   root.addEventListener('keydown', onEditorKeyDown);
 
