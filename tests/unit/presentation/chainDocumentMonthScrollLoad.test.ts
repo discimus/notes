@@ -118,4 +118,52 @@ describe('Carregamento de meses pelo scroll', () => {
 
     expect(scroll.scrollTop).toBe(200);
   });
+
+  it('não salta para o mês inserido ao carregar meses anteriores', () => {
+    view = mountChainDocument(makeTab(), makeHandlers());
+    document.body.appendChild(view.element);
+    const scroll = view.element.querySelector<HTMLElement>(
+      '#chain-document-scroll'
+    )!;
+
+    Object.defineProperty(scroll, 'clientHeight', {
+      configurable: true,
+      value: 200,
+    });
+    Object.defineProperty(scroll, 'scrollHeight', {
+      configurable: true,
+      get: () =>
+        1000 +
+        (view?.element.querySelectorAll('.chain-month-group').length ?? 0) *
+          100,
+    });
+    scroll.scrollTop = 100;
+
+    const originalRect = HTMLElement.prototype.getBoundingClientRect;
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.classList.contains('chain-month-group')) {
+          return {
+            top: 5000,
+            bottom: 6000,
+            left: 0,
+            right: 600,
+            width: 600,
+            height: 1000,
+            x: 0,
+            y: 5000,
+            toJSON: () => ({}),
+          } as DOMRect;
+        }
+        return originalRect.call(this);
+      });
+
+    view.element
+      .querySelector<HTMLButtonElement>('[data-history-edge="older"] button')
+      ?.click();
+
+    expect(scroll.scrollTop).toBe(200);
+    rectSpy.mockRestore();
+  });
 });

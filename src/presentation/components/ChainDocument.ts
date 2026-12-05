@@ -1626,18 +1626,8 @@ export function mountChainDocument(
     }
   };
 
-  const revealMonthSection = (month: NotePeriodMonth): void => {
-    const section = history.querySelector<HTMLElement>(
-      `.chain-month-group[data-month-key="${month.key}"]`
-    );
-    if (!section) return;
-    const scrollRect = scroll.getBoundingClientRect();
-    const sectionRect = section.getBoundingClientRect();
-    scroll.scrollTop += sectionRect.top - scrollRect.top;
-  };
-
   const loadOlderMonth = (
-    options: { reveal?: boolean } = {}
+    options: { focusAnchor?: boolean } = {}
   ): void => {
     if (renderedMonthStart <= 0) return;
     const month = renderedFlatMonths[renderedMonthStart - 1];
@@ -1645,6 +1635,9 @@ export function mountChainDocument(
 
     const previousHeight = scroll.scrollHeight;
     const previousTop = scroll.scrollTop;
+    const anchor = options.focusAnchor
+      ? history.querySelector<HTMLElement>('.chain-month-group')
+      : null;
     const section = renderMonthSection(
       month,
       renderedEditingNoteIds,
@@ -1664,23 +1657,27 @@ export function mountChainDocument(
     syncPeriodSelection(active?.noteIds ?? []);
     suppressCompactDuringHistoryChange();
     ignoreEdgeLoadUntil = Date.now() + EDGE_LOAD_IGNORE_MS;
+    // Mantém o conteúdo visível onde estava; o mês carregado aparece acima.
     scroll.scrollTop = previousTop + (scroll.scrollHeight - previousHeight);
-    if (options.reveal) {
-      revealMonthSection(month);
-      section
-        .querySelector<HTMLButtonElement>('.chain-month-group__label')
+    if (options.focusAnchor) {
+      anchor
+        ?.querySelector<HTMLButtonElement>('.chain-month-group__label')
         ?.focus({ preventScroll: true });
     }
   };
 
   const loadNewerMonth = (
-    options: { reveal?: boolean } = {}
+    options: { focusAnchor?: boolean } = {}
   ): void => {
     if (renderedMonthEnd < 0) return;
     if (renderedMonthEnd >= renderedFlatMonths.length - 1) return;
     const month = renderedFlatMonths[renderedMonthEnd + 1];
     if (!month) return;
 
+    const sections = options.focusAnchor
+      ? [...history.querySelectorAll<HTMLElement>('.chain-month-group')]
+      : [];
+    const anchor = sections[sections.length - 1] ?? null;
     const section = renderMonthSection(
       month,
       renderedEditingNoteIds,
@@ -1702,10 +1699,9 @@ export function mountChainDocument(
     syncPeriodSelection(active?.noteIds ?? []);
     suppressCompactDuringHistoryChange();
     ignoreEdgeLoadUntil = Date.now() + EDGE_LOAD_IGNORE_MS;
-    if (options.reveal) {
-      revealMonthSection(month);
-      section
-        .querySelector<HTMLButtonElement>('.chain-month-group__label')
+    if (options.focusAnchor) {
+      anchor
+        ?.querySelector<HTMLButtonElement>('.chain-month-group__label')
         ?.focus({ preventScroll: true });
     }
   };
@@ -1748,8 +1744,8 @@ export function mountChainDocument(
         ? 'Carregar meses anteriores'
         : 'Carregar meses seguintes';
     button.addEventListener('click', () => {
-      if (direction === 'older') loadOlderMonth({ reveal: true });
-      else loadNewerMonth({ reveal: true });
+      if (direction === 'older') loadOlderMonth({ focusAnchor: true });
+      else loadNewerMonth({ focusAnchor: true });
     });
     edge.appendChild(button);
 
